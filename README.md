@@ -36,7 +36,7 @@ In Docker with notebooks in S3 (a local MinIO here):
 docker compose -f compose.yaml -f compose.s3.yaml up --build
 ```
 
-For AWS S3, set `KBNOOK_DATA=s3://bucket/prefix` and give the container a role or `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`. The bucket must exist. The S3 service must support conditional writes (`If-Match` / `If-None-Match` on PutObject); AWS S3 and MinIO do.
+For AWS S3, set `KBNOOK_DATA=s3://bucket/prefix` and give the container a role or `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`. The bucket must exist. The S3 service must support conditional writes (`If-Match` / `If-None-Match` on PutObject); AWS S3, MinIO and RustFS do; the end-to-end tests run against RustFS.
 
 If port 8080 is taken, set `KBNOOK_PORT`: `KBNOOK_PORT=18080 docker compose up`.
 
@@ -107,7 +107,7 @@ kbnook --notebook team note list --json | jq -r '.notes[].id'
 
 With the image: `docker run --rm -v kbnook-data:/data ghcr.io/dimetron/kbnook note list`.
 
-On a local directory, do not write the same note from a command while a server or another command is writing it: the version check that turns such a collision into a conflict only works inside one process. S3 does not have this limit.
+Commands can run beside a server, or beside each other, on the same directory or bucket: a write that collides with another is refused with a conflict or retried, never lost.
 
 ## Configuration
 
@@ -159,6 +159,7 @@ Commands are tasks in `Taskfile.yml` ([Task](https://taskfile.dev)); `task` list
 ```sh
 task check      # format check, go vet, race tests: the gate
 task test:s3    # the store contract against a throwaway MinIO in Docker
+task test:e2e   # the store contract and the end-to-end tests against a throwaway RustFS in Docker
 task verify     # smoke-test the built binary over stdio
 task docker:up KBNOOK_PORT=18080
 ```

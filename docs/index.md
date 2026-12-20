@@ -16,3 +16,4 @@ okf_version: "0.2"
 * [Give each agent its own notebook as its memory](adr/0006-give-each-agent-its-own-notebook-as-its-memory.md) - Every MCP session has a default notebook, and every tool uses it when the `notebook` argument is omitted.
 * [Expose the link graph and define no ontology](adr/0007-expose-the-link-graph-and-define-no-ontology.md) - We expose the graph formed by the links between notes and define no ontology.
 * [Offer every tool as a shell command too](adr/0008-offer-every-tool-as-a-shell-command-too.md) - The `kbnook` binary is also a command line: each MCP tool has one command that calls the same `notebook.Service` operation.
+* [Close five gaps found by comparing kbnook with kbdb](adr/0009-close-five-gaps-found-by-comparing-kbnook-with-kbdb.md) - We close five of these gaps, in this order, adding no MCP tool and no dependency.

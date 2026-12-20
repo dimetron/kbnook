@@ -89,6 +89,13 @@ const (
 
 func notebookKey(nb NotebookID) string { return notebookPrefix + string(nb) + ".json" }
 func bundleKey(nb NotebookID) string   { return bundlePrefix + string(nb) + "/" }
+
+// adrNumberKey is where an ADR number is claimed before the ADR is written.
+// It lies outside the bundle, which holds only OKF documents.
+func adrNumberKey(nb NotebookID, number int) string {
+	return fmt.Sprintf("claims/%s/adr/%04d", nb, number)
+}
+
 func noteKey(nb NotebookID, id NoteID) string {
 	return bundleKey(nb) + string(id) + ".md"
 }

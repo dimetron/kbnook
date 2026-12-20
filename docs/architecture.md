@@ -3,7 +3,7 @@ type: Reference
 title: kbnook architecture
 description: "How kbnook is put together: packages, data layout, request flow and limits."
 tags: [architecture]
-generated: { by: claude-code/fable-5.2, at: 2026-12-20T21:05:22Z }
+generated: { by: claude-code/fable-5.2, at: 2026-12-20T21:26:01Z }
 ---
 
 # Purpose
@@ -35,7 +35,10 @@ bundles/<notebook>/                 one OKF bundle per notebook
   log.md                            update history, newest first, appended by the server
   <note-id>.md                      a note: OKF frontmatter and a markdown body
   adr/NNNN-<slug>.md                architecture decision records
+claims/<notebook>/adr/NNNN          an ADR number, claimed with a create-only write before the ADR is written
 ```
+
+Several processes can share one store: servers on a bucket, or a server and commands on a directory. Every change is a conditional write, which S3 checks itself and `store.FS` makes atomic between processes with a lock file (`.lock`) in the directory. A refused write is retried or reported as a conflict. `cmd/kbnook/e2e_test.go` runs the built binary as concurrent processes against a directory and against RustFS to hold this.
 
 A note file:
 

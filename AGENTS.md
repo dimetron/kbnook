@@ -47,7 +47,7 @@ Dependencies point inward: `mcpserver` and `cli` → `notebook` ← `store`. `cm
 - **`context.Context` first**, passed from the MCP handler down to the store.
 - **Errors**: wrap with `fmt.Errorf("doing x: %w", err)`; the domain exports sentinels (`notebook.ErrNotFound`, `notebook.ErrConflict`) and callers test with `errors.Is`.
 - **Logging**: `log/slog`, structured, to **stderr**. On stdio, stdout is the protocol stream; one stray byte there corrupts the session.
-- **Tests**: stdlib `testing`, table-driven, `t.Context()`, real `store.FS` on a `t.TempDir()` rather than mocks. Both stores pass the one contract in `internal/store/store_test.go`; the S3 run needs `KBNOOK_TEST_S3_BUCKET` (see `README.md`).
+- **Tests**: stdlib `testing`, table-driven, `t.Context()`, real `store.FS` on a `t.TempDir()` rather than mocks. Both stores pass the one contract in `internal/store/store_test.go`; the S3 run needs `KBNOOK_TEST_S3_BUCKET` (see `README.md`). `cmd/kbnook/e2e_test.go` runs the built binary as separate processes, on a directory always and on S3 with `task test:e2e`: anything that must hold between a server and a command is tested there.
 - **Names**: short lowercase packages named for what they provide (`notebook`, `store`); a symbol reads well with its package prefix (`notebook.Service`, `store.Open`).
 
 ## MCP conventions

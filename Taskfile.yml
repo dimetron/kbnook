@@ -75,6 +75,26 @@ tasks:
       - '{{.COMPOSE}} up --detach --wait minio'
       - go test -race -count=1 -run TestS3 -v ./internal/store
 
+  test:e2e:
+    desc: Run the store contract and the end-to-end tests against a throwaway RustFS in Docker
+    vars:
+      IMAGE: '{{.RUSTFS_IMAGE | default "rustfs/rustfs:1.1.0"}}'
+      NAME: kbnook-e2e-rustfs
+      S3_PORT: '{{.S3_PORT | default "19100"}}'
+    env:
+      KBNOOK_TEST_S3_BUCKET: kbnook-e2e
+      AWS_ENDPOINT_URL_S3: 'http://localhost:{{.S3_PORT}}'
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: kbnook
+      AWS_SECRET_ACCESS_KEY: kbnook-dev-secret
+    cmds:
+      - defer: docker rm --force --volumes {{.NAME}}
+      - >-
+        docker run --detach --name {{.NAME}} --publish 127.0.0.1:{{.S3_PORT}}:9000
+        --env RUSTFS_ACCESS_KEY=kbnook --env RUSTFS_SECRET_KEY=kbnook-dev-secret {{.IMAGE}}
+      # The tests wait for the service and create the bucket themselves.
+      - go test -race -count=1 -run 'TestS3|TestE2E' -v ./internal/store ./cmd/kbnook
+
   fuzz:
     desc: 'Fuzz the frontmatter parser; FUZZTIME sets how long, e.g. task fuzz FUZZTIME=2m'
     vars:

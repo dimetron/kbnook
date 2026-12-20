@@ -32,8 +32,31 @@ jobs:
       - run: go vet ./...
       - run: go test -race -count=1 ./...
 
+  e2e:
+    runs-on: ubuntu-latest
+    services:
+      rustfs:
+        image: rustfs/rustfs:1.1.0
+        env:
+          RUSTFS_ACCESS_KEY: kbnook
+          RUSTFS_SECRET_KEY: kbnook-dev-secret
+        ports:
+          - 9000:9000
+    env:
+      KBNOOK_TEST_S3_BUCKET: kbnook-e2e
+      AWS_ENDPOINT_URL_S3: http://localhost:9000
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: kbnook
+      AWS_SECRET_ACCESS_KEY: kbnook-dev-secret
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: go test -race -count=1 -run 'TestS3|TestE2E' -v ./internal/store ./cmd/kbnook
+
   image:
-    needs: test
+    needs: [test, e2e]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -67,7 +90,7 @@ jobs:
           cache-to: type=gha,mode=max
 
   binaries:
-    needs: test
+    needs: [test, e2e]
     runs-on: ubuntu-latest
     permissions:
       # Create the release and upload its assets.

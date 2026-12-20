@@ -4,7 +4,7 @@ title: Offer every tool as a shell command too
 description: "The `kbnook` binary is also a command line: each MCP tool has one command that calls the same `notebook.Service` operation."
 tags: [adr]
 status: stable
-generated: { by: claude-code/fable-5.2, at: 2026-12-20T21:05:22Z }
+generated: { by: claude-code/fable-5.2, at: 2026-12-20T21:26:01Z }
 adr_status: accepted
 ---
 
@@ -33,3 +33,5 @@ The `kbnook` binary is also a command line: each MCP tool has one command that c
 - Error texts are worded per surface: tool errors name the next tool to call, command errors name the next command.
 - On the filesystem store, a version check and the write that follows it are atomic only inside one process. A command that writes a note at the same moment as a running server, or as another command, can overwrite that other change to the same note instead of failing with a conflict. S3 checks the version on the server and is not affected. Point several writers at one directory only when they write different notes, or run one server and let everything else go through it.
 - Each command pays for opening the store and, for list, search and backlinks, loading the notebook; nothing is cached between invocations.
+
+Later change: the filesystem caveat above no longer holds. `store.FS` now takes a lock file for every conditional write, so commands and a server sharing a directory cannot overwrite each other, and the end-to-end tests check it.

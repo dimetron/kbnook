@@ -1,6 +1,9 @@
 # kbnook Update Log
 
 ## 2026-12-20
+* **Update**: [Offer every tool as a shell command too](/adr/0008-offer-every-tool-as-a-shell-command-too.md) - the filesystem caveat was closed (claude-code/fable-5.2)
+* **Update**: [kbnook architecture](/architecture.md) - claims, the directory lock and end-to-end tests (claude-code/fable-5.2)
+* **Creation**: [Close five gaps found by comparing kbnook with kbdb](/adr/0009-close-five-gaps-found-by-comparing-kbnook-with-kbdb.md) (claude-code/fable-5.2)
 * **Update**: [kbnook architecture](/architecture.md) (claude-code/fable-5.2)
 * **Update**: [kbnook architecture](/architecture.md) - describe the command line (claude-code/fable-5.2)
 * **Update**: [kbnook architecture](/architecture.md) (claude-code/fable-5.2)

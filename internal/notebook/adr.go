@@ -76,6 +76,10 @@ var (
 
 const maxSlugLen = 60
 
+// maxNumberClaims bounds how many taken ADR numbers CreateADR steps over
+// before giving up: more concurrent creators than this is not a notebook.
+const maxNumberClaims = 64
+
 // CreateADR records a decision as the notebook's next numbered ADR, a note
 // under "adr/" with Context, Decision and Consequences sections. Every
 // decision listed in Supersedes is marked superseded and linked to the new
@@ -91,9 +95,8 @@ func (s *Service) CreateADR(ctx context.Context, nb NotebookID, p ADRParams) (No
 		p.Status = ADRProposed
 	}
 
-	// Numbering is read-then-write. The lock makes it atomic within this
-	// process; the conditional write below catches another process that
-	// picked the same number and slug.
+	// Numbering is read-then-write. The lock keeps this process from racing
+	// itself; claiming the number below settles it between processes.
 	s.adrMu.Lock()
 	defer s.adrMu.Unlock()
 
@@ -129,6 +132,20 @@ func (s *Service) CreateADR(ctx context.Context, nb NotebookID, p ADRParams) (No
 	}
 	if slug == "" {
 		slug = "decision"
+	}
+
+	// Two servers or commands can compute the same next number, and their
+	// notes would not collide because the titles differ. So the number is
+	// claimed first with a create-only write, and the loser takes the next.
+	for attempt := 1; ; attempt++ {
+		_, err := s.store.Put(ctx, adrNumberKey(nb, next), []byte(slug+"\n"), Cond{Absent: true})
+		if err == nil {
+			break
+		}
+		if !errors.Is(err, ErrConflict) || attempt == maxNumberClaims {
+			return Note{}, fmt.Errorf("claim ADR number %d in notebook %q: %w", next, nb, err)
+		}
+		next++
 	}
 
 	n := Note{
