@@ -46,6 +46,14 @@ tasks:
     desc: Run go vet
     cmd: go vet ./...
 
+  arch:
+    desc: 'Check the package dependency rule (.canopyboundaries) with canopy; optional, not part of check'
+    preconditions:
+      - sh: command -v canopy
+        msg: 'canopy is not installed: go install m31labs.dev/canopy/cmd/canopy@latest'
+    # Test files may import the real store; the rule is about production code.
+    cmd: canopy analyze boundaries -X '*_test.go' .
+
   test:
     desc: 'Run the tests with the race detector; pass go test flags after --, e.g. task test -- -run TestSearch ./internal/notebook'
     cmd: go test -race {{.CLI_ARGS | default "./..."}}
@@ -141,6 +149,14 @@ tasks:
     desc: Stop the compose stack; volumes are kept
     cmd: docker compose -f compose.yaml -f compose.s3.yaml down
 
+  release:check:
+    desc: Validate .goreleaser.yaml
+    cmd: goreleaser check
+
+  release:snapshot:
+    desc: Build every release archive locally into dist/ without publishing
+    cmd: goreleaser release --snapshot --clean
+
   clean:
     desc: Remove local build output
-    cmd: rm -rf tmp/bin
+    cmd: rm -rf tmp/bin dist

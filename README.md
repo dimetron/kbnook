@@ -10,13 +10,17 @@ An MCP server that gives AI agents knowledge notebooks: isolated wikis of markdo
 
 The design and its reasons are in [docs/architecture.md](docs/architecture.md) and the ADRs under [docs/adr/](docs/adr/).
 
+## Install
+
+- **Binary:** download an archive for your platform from the [releases](https://github.com/dimetron/kbnook/releases), or `go install github.com/dimetron/kbnook/cmd/kbnook@latest`.
+- **Image:** `docker pull ghcr.io/dimetron/kbnook:latest` (linux/amd64 and linux/arm64).
+
 ## Run
 
 Locally over stdio, with notebooks in `~/.kbnook`:
 
 ```sh
-go build -o kbnook ./cmd/kbnook
-./kbnook --notebook my-agent
+kbnook --notebook my-agent
 ```
 
 In Docker over Streamable HTTP, with notebooks on a volume:
@@ -130,6 +134,8 @@ task test:s3    # the store contract against a throwaway MinIO in Docker
 task verify     # smoke-test the built binary over stdio
 task docker:up KBNOOK_PORT=18080
 ```
+
+A `v*` tag releases: `.github/workflows/release.yaml` publishes the image and runs GoReleaser for the binaries. `task release:snapshot` builds the same archives locally.
 
 Without Task, the gate is `gofmt -l cmd internal && go vet ./... && go test -race ./...`.
 

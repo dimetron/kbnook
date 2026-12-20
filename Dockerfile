@@ -4,13 +4,15 @@
 # cross-compiles for the target, so a multi-arch build needs no emulation.
 FROM --platform=$BUILDPLATFORM golang:1.27 AS build
 ARG TARGETOS TARGETARCH
+# The release version, reported by `kbnook --version`. Empty for local builds.
+ARG VERSION=
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd ./cmd
 COPY internal ./internal
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
-    go build -trimpath -ldflags="-s -w" -o /out/kbnook ./cmd/kbnook
+    go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/kbnook ./cmd/kbnook
 # The runtime image has no shell to create the data directory with.
 RUN mkdir /out/data
 

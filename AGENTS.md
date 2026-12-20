@@ -42,7 +42,7 @@ Dependencies point inward: `mcpserver` → `notebook` ← `store`. `cmd/kbnook` 
 ## Go practices
 
 - **Interfaces at the consumer.** The package that calls a dependency declares the interface it needs; constructors return concrete types.
-- **Explicit wiring.** Dependencies are constructor arguments built in `main`; package-level state is limited to constants and sentinel errors.
+- **Explicit wiring.** Dependencies are constructor arguments built in `main`; package-level state is limited to constants and sentinel errors. The one exception is `main.version`, which the linker sets in release builds.
 - **`context.Context` first**, passed from the MCP handler down to the store.
 - **Errors**: wrap with `fmt.Errorf("doing x: %w", err)`; the domain exports sentinels (`notebook.ErrNotFound`, `notebook.ErrConflict`) and callers test with `errors.Is`.
 - **Logging**: `log/slog`, structured, to **stderr**. On stdio, stdout is the protocol stream; one stray byte there corrupts the session.

@@ -89,7 +89,7 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (c
 		return config{}, fmt.Errorf("unexpected argument %q; kbnook takes only flags", fs.Arg(0))
 	}
 	if showVers {
-		fmt.Fprintln(stderr, "kbnook", version())
+		fmt.Fprintln(stderr, "kbnook", buildVersion())
 		return config{}, flag.ErrHelp
 	}
 
@@ -113,8 +113,16 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (c
 	return cfg, nil
 }
 
-// version reports the module version the binary was built from.
-func version() string {
+// version is the release version. Release builds set it at link time with
+// -ldflags "-X main.version=1.2.3"; it is never assigned at run time.
+var version string
+
+// buildVersion reports the version of this binary: the one linked in by a
+// release build, or else the module version that `go install` records.
+func buildVersion() string {
+	if version != "" {
+		return version
+	}
 	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" {
 		return info.Main.Version
 	}
@@ -139,7 +147,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stderr 
 	svc := notebook.NewService(st, notebook.WithLogger(logger))
 	newServer := func(nb notebook.NotebookID, cache *mcp.SchemaCache) *mcp.Server {
 		return mcpserver.New(svc, mcpserver.Config{
-			Version:         version(),
+			Version:         buildVersion(),
 			DefaultNotebook: nb,
 			Logger:          logger,
 			SchemaCache:     cache,

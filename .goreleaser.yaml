@@ -1,0 +1,70 @@
+# Release binaries for a version tag. The container image is built by the
+# release workflow from the Dockerfile, not here.
+#
+#   goreleaser check                       validate this file
+#   goreleaser release --snapshot --clean  build everything locally into dist/
+version: 2
+
+project_name: kbnook
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - main: ./cmd/kbnook
+    binary: kbnook
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      - -X main.version={{.Version}}
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    ignore:
+      - goos: windows
+        goarch: arm64
+
+archives:
+  - formats: [tar.gz]
+    name_template: >-
+      {{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^ci:"
+      - "^chore:"
+      - Merge pull request
+      - Merge branch
+
+release:
+  github:
+    owner: dimetron
+    name: kbnook
+  prerelease: auto
+  name_template: "v{{.Version}}"
+  footer: |
+    ## Container image
+
+    ```sh
+    docker pull ghcr.io/dimetron/kbnook:{{ .Version }}
+    ```
