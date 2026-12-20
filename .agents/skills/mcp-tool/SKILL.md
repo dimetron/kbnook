@@ -21,7 +21,10 @@ The handler is a thin adapter. Domain behaviour lives in `internal/notebook`; `i
 4. **Register the tool** with `mcp.AddTool` in the file for its group (`notebooks.go`, `notes.go`, `adrs.go`), wired from that group's `register` function.
    Done when the test is green.
 
-5. **Verify over stdio** with the `mcp-verify` skill, then run the gate from `AGENTS.md`.
+5. **Mirror it as a shell command** in `internal/cli` (`commands.go`, registered in `Run` and listed in `usage`): the same service call, flags named after the arguments, `--json` output with the tool result's field names, and a case in `cli_test.go`.
+   Done when `kbnook <noun> <verb>` does what the tool does.
+
+6. **Verify over stdio** with the `mcp-verify` skill, then run the gate from `AGENTS.md`.
    Done when the tool appears in `tools/list` with the schema you designed, a real call returns the expected result, and the gate passes.
 
 ## Contract rules

@@ -36,7 +36,7 @@ In Docker with notebooks in S3 (a local MinIO here):
 docker compose -f compose.yaml -f compose.s3.yaml up --build
 ```
 
-For AWS S3, set `KBNOOK_DATA=s3://bucket/prefix` and give the container a role or `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`. The bucket must exist. The S3 service must support conditional writes (`If-Match` / `If-None-Match` on PutObject); AWS S3 and MinIO do.
+For AWS S3, set `KBNOOK_DATA=s3://bucket/prefix` and give the container a role or `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`. The bucket must exist. The S3 service must support conditional writes (`If-Match` / `If-None-Match` on PutObject); AWS S3, MinIO and RustFS do; the end-to-end tests run against RustFS.
 
 If port 8080 is taken, set `KBNOOK_PORT`: `KBNOOK_PORT=18080 docker compose up`.
 
@@ -84,6 +84,33 @@ Two agents that should share memory use the same notebook name. Shared knowledge
 
 Every tool takes an optional `notebook`; without it the call goes to the caller's own notebook.
 
+## Command line
+
+The same binary runs each tool as a shell command, with no MCP client: for looking something up, for scripts and CI, and for agents that have a shell.
+
+```sh
+kbnook note write ops/retry --body-file retry.md --tags ops     # or --body-file - for stdin
+kbnook note read ops/retry                                      # --raw prints only the body
+kbnook note search retry policy
+kbnook note list --prefix adr/
+kbnook adr create "Use plain files" --decision "We store notes as files." --status accepted
+kbnook --notebook team note list --json | jq -r '.notes[].id'
+```
+
+| Command | Tool it mirrors |
+|---|---|
+| `notebook list`, `notebook create <id>` | `notebook_list`, `notebook_create` |
+| `note write <id>`, `note read <id>`, `note edit <id>` | `note_write`, `note_read`, `note_edit` |
+| `note list`, `note search <query>`, `note delete <id>` | `note_list`, `note_search`, `note_delete` |
+| `adr create <title>`, `adr update <adr> <status>` | `adr_create`, `adr_update` |
+| `serve` | the MCP server; also what `kbnook` does without a command |
+
+`--data`, `--notebook` and the S3 flags go before the command and work as they do for the server. Every command takes `-h`, and `--json` to print the fields the matching tool returns. `kbnook help` lists the commands.
+
+With the image: `docker run --rm -v kbnook-data:/data ghcr.io/dimetron/kbnook note list`.
+
+Commands can run beside a server, or beside each other, on the same directory or bucket: a write that collides with another is refused with a conflict or retried, never lost.
+
 ## Configuration
 
 | Flag | Environment | Default | Meaning |
@@ -93,6 +120,7 @@ Every tool takes an optional `notebook`; without it the call goes to the caller'
 | `--notebook` | `KBNOOK_NOTEBOOK` | `default` | notebook used when the URL or call names none |
 | `--s3-endpoint` | `AWS_ENDPOINT_URL_S3` | AWS S3 | endpoint of an S3-compatible service |
 | `--s3-region` | `AWS_REGION` | | bucket region |
+| `--actor` | `KBNOOK_ACTOR` | `kbnook-cli/<version>` | who the changes made by shell commands are attributed to, e.g. `human:ada` |
 | | `KBNOOK_TOKEN` | | require `Authorization: Bearer <token>` on HTTP |
 
 `GET /healthz` answers `ok` without a token.
@@ -133,6 +161,7 @@ Commands are tasks in `Taskfile.yml` ([Task](https://taskfile.dev)); `task` list
 ```sh
 task check      # format check, go vet, race tests: the gate
 task test:s3    # the store contract against a throwaway MinIO in Docker
+task test:e2e   # the store contract and the end-to-end tests against a throwaway RustFS in Docker
 task verify     # smoke-test the built binary over stdio
 task docker:up KBNOOK_PORT=18080
 ```

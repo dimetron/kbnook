@@ -1,0 +1,245 @@
+package cli_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/dimetron/kbnook/internal/cli"
+	"github.com/dimetron/kbnook/internal/notebook"
+	"github.com/dimetron/kbnook/internal/store"
+)
+
+// shell runs command lines against one data directory, opening the store
+// anew for each, as separate invocations of the binary do.
+type shell struct {
+	t     *testing.T
+	dir   string
+	opens int
+}
+
+func newShell(t *testing.T) *shell { return &shell{t: t, dir: t.TempDir()} }
+
+// try runs one command line with stdin, returning stdout, stderr and the error.
+func (s *shell) try(stdin string, args ...string) (string, string, error) {
+	s.t.Helper()
+	var stdout, stderr bytes.Buffer
+	err := cli.Run(s.t.Context(), cli.Config{
+		Open: func(context.Context) (*notebook.Service, error) {
+			s.opens++
+			st, err := store.OpenFS(s.dir)
+			if err != nil {
+				return nil, err
+			}
+			return notebook.NewService(st), nil
+		},
+		DefaultNotebook: "mine",
+		Actor:           "human:test",
+		Version:         "1.2.3",
+		Stdin:           strings.NewReader(stdin),
+		Stdout:          &stdout,
+		Stderr:          &stderr,
+	}, args)
+	return stdout.String(), stderr.String(), err
+}
+
+// run is try for a command that must succeed; it returns stdout.
+func (s *shell) run(args ...string) string {
+	s.t.Helper()
+	out, _, err := s.try("", args...)
+	if err != nil {
+		s.t.Fatalf("kbnook %s: %v", strings.Join(args, " "), err)
+	}
+	return out
+}
+
+// json runs a command with --json and decodes its output.
+func (s *shell) json(args ...string) map[string]any {
+	s.t.Helper()
+	out := s.run(append(args, "--json")...)
+	var v map[string]any
+	if err := json.Unmarshal([]byte(out), &v); err != nil {
+		s.t.Fatalf("kbnook %s --json printed %q: %v", strings.Join(args, " "), out, err)
+	}
+	return v
+}
+
+func TestNoteLifecycle(t *testing.T) {
+	sh := newShell(t)
+
+	out, _, err := sh.try("# Billing\n\nOwned by [Ada](/people/ada.md).\n",
+		"note", "write", "services/billing", "--body-file", "-", "--tags", "payments, core", "--summary", "first draft")
+	if err != nil || !strings.HasPrefix(out, "created services/billing (version ") {
+		t.Fatalf("write from stdin: %q, %v", out, err)
+	}
+	if got := sh.run("note", "read", "services/billing", "--raw"); got != "# Billing\n\nOwned by [Ada](/people/ada.md).\n" {
+		t.Errorf("read --raw = %q, want the body as written", got)
+	}
+
+	// Flags may come before or after the ID, and omitted fields are kept.
+	if out := sh.run("note", "write", "--status", "draft", "services/billing"); !strings.HasPrefix(out, "updated services/billing") {
+		t.Errorf("second write = %q, want an update", out)
+	}
+	read := sh.json("note", "read", "services/billing")
+	if read["title"] != "Billing" || read["status"] != "draft" || read["updated_by"] != "human:test" || len(read["tags"].([]any)) != 2 {
+		t.Errorf("after a metadata-only write: %v", read)
+	}
+	if links := read["links"].([]any); len(links) != 1 || links[0].(map[string]any)["missing"] != true {
+		t.Errorf("links = %v, want people/ada flagged missing", read["links"])
+	}
+
+	sh.run("note", "write", "people/ada", "--body", "On call for [billing](/services/billing.md).", "--title", "Ada")
+	text := sh.run("note", "read", "services/billing")
+	for _, want := range []string{"services/billing  Note  draft", "Tags:        core, payments", "Links:       people/ada\n", "Backlinks:   people/ada\n", "\n\n# Billing\n"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("note read lacks %q:\n%s", want, text)
+		}
+	}
+
+	sh.run("note", "edit", "services/billing", "--old", "Owned by", "--new", "Run by")
+	if _, _, err := sh.try("\nSee the runbook.\n", "note", "edit", "services/billing", "--new-file", "-"); err != nil {
+		t.Fatalf("append from stdin: %v", err)
+	}
+	if got := sh.run("note", "read", "services/billing", "--raw"); !strings.Contains(got, "Run by [Ada]") || !strings.HasSuffix(got, "See the runbook.\n") {
+		t.Errorf("after edits: %q", got)
+	}
+
+	if got := sh.run("note", "list", "--linked-to", "people/ada"); !strings.HasPrefix(got, "services/billing  Note  draft") {
+		t.Errorf("list --linked-to = %q", got)
+	}
+	if got := sh.run("note", "search", "runbook", "on", "call"); !strings.Contains(got, "services/billing  Billing\n    ") || !strings.Contains(got, "people/ada  Ada") {
+		t.Errorf("search = %q, want both notes with a snippet", got)
+	}
+	if hits := sh.json("note", "search", "runbook")["hits"].([]any); len(hits) != 1 || hits[0].(map[string]any)["id"] != "services/billing" {
+		t.Errorf("search --json hits = %v", hits)
+	}
+
+	if got := sh.run("note", "read", "log"); !strings.Contains(got, "first draft (human:test)") {
+		t.Errorf("log lacks the summary and actor:\n%s", got)
+	}
+	if got := sh.run("note", "delete", "people/ada"); got != "deleted people/ada\n" {
+		t.Errorf("delete = %q", got)
+	}
+	if list := sh.json("note", "list")["notes"].([]any); len(list) != 1 {
+		t.Errorf("after delete, notes = %v", list)
+	}
+}
+
+func TestListPaging(t *testing.T) {
+	sh := newShell(t)
+	for _, id := range []string{"a", "b", "c"} {
+		sh.run("note", "write", id, "--body", "x")
+	}
+	out, hint, err := sh.try("", "note", "list", "--limit", "2")
+	if err != nil || strings.Count(out, "\n") != 2 || !strings.Contains(hint, "--cursor 2") {
+		t.Fatalf("first page = %q, hint %q, err %v", out, hint, err)
+	}
+	if out := sh.run("note", "list", "--limit", "2", "--cursor", "2"); !strings.HasPrefix(out, "c ") {
+		t.Errorf("second page = %q", out)
+	}
+	if page := sh.json("note", "list", "--limit", "2"); page["next_cursor"] != "2" {
+		t.Errorf("json page = %v, want next_cursor", page)
+	}
+}
+
+func TestADRs(t *testing.T) {
+	sh := newShell(t)
+	if out := sh.run("adr", "create", "Use", "SQLite", "--decision", "We use SQLite. It is simple."); !strings.HasPrefix(out, "created adr/0001-use-sqlite ") {
+		t.Fatalf("adr create = %q", out)
+	}
+	if out := sh.run("adr", "update", "1", "accepted", "--summary", "agreed"); out != "adr/0001-use-sqlite is now accepted\n" {
+		t.Errorf("adr update = %q", out)
+	}
+	file := filepath.Join(t.TempDir(), "decision.md")
+	if err := os.WriteFile(file, []byte("We use plain files."), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	second := sh.json("adr", "create", "Use files", "--decision-file", file, "--status", "accepted", "--supersedes", "1")
+	if second["id"] != "adr/0002-use-files" || second["adr_status"] != "accepted" || second["description"] != "We use plain files." {
+		t.Errorf("second ADR = %v", second)
+	}
+	if out := sh.run("note", "list", "--type", "ADR"); !strings.Contains(out, "adr/0001-use-sqlite  ADR  superseded") || !strings.Contains(out, "adr/0002-use-files   ADR  accepted") {
+		t.Errorf("ADR listing:\n%s", out)
+	}
+}
+
+func TestNotebooks(t *testing.T) {
+	sh := newShell(t)
+	if out := sh.run("notebook", "create", "team", "--title", "Team wiki"); out != "created notebook team\n" {
+		t.Errorf("notebook create = %q", out)
+	}
+	sh.run("note", "write", "shared", "--notebook", "team", "--body", "for everyone")
+	sh.run("note", "write", "private", "--body", "for me")
+
+	if out := sh.run("notebook", "list"); !strings.Contains(out, "* mine") || !strings.Contains(out, "  team  Team wiki") {
+		t.Errorf("notebook list:\n%s", out)
+	}
+	if out := sh.run("note", "list", "--notebook", "team"); !strings.HasPrefix(out, "shared ") || strings.Contains(out, "private") {
+		t.Errorf("team notebook lists %q, want only its own note", out)
+	}
+	if got := sh.json("notebook", "list")["default_notebook"]; got != "mine" {
+		t.Errorf("default_notebook = %v", got)
+	}
+}
+
+func TestErrors(t *testing.T) {
+	sh := newShell(t)
+	sh.run("note", "write", "a", "--body", "x")
+	tests := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"unknown group", []string{"notes", "list"}, `unknown command "notes"`},
+		{"unknown command", []string{"note", "show", "a"}, `unknown command "note show"`},
+		{"group alone", []string{"note"}, "which one"},
+		{"missing argument", []string{"note", "read"}, "want <id>"},
+		{"extra argument", []string{"note", "read", "a", "b"}, "want <id>"},
+		{"unknown flag", []string{"note", "read", "a", "--nope"}, "flag provided but not defined"},
+		{"invalid note ID", []string{"note", "read", "Not An ID"}, "invalid id"},
+		{"missing note", []string{"note", "read", "nope"}, "kbnook note list"},
+		{"missing notebook", []string{"note", "list", "--notebook", "nope"}, "kbnook notebook create"},
+		{"existing notebook", []string{"notebook", "create", "mine"}, "mine"},
+		{"create-only on an existing note", []string{"note", "write", "a", "--body", "y", "--create-only"}, "a"},
+		{"stale version", []string{"note", "write", "a", "--body", "y", "--if-version", "000"}, "read the note again"},
+		{"body given twice", []string{"note", "write", "b", "--body", "y", "--body-file", "-"}, "not both"},
+		{"unreadable body file", []string{"note", "write", "b", "--body-file", "/nonexistent/x.md"}, "--body-file"},
+		{"bad status", []string{"note", "write", "b", "--body", "y", "--status", "done"}, "invalid status"},
+		{"bad ADR status", []string{"adr", "update", "1", "superseded"}, "invalid status"},
+		{"bad linked-to", []string{"note", "list", "--linked-to", "Not An ID"}, "invalid linked-to"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			out, _, err := sh.try("", tt.args...)
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("error = %v, want one containing %q", err, tt.want)
+			}
+			if out != "" {
+				t.Errorf("a failed command printed %q to stdout", out)
+			}
+		})
+	}
+}
+
+func TestHelpAndVersionNeedNoStorage(t *testing.T) {
+	sh := newShell(t)
+	if out := sh.run("help"); !strings.Contains(out, "note search <query>") {
+		t.Errorf("help = %q", out)
+	}
+	if out := sh.run("version"); out != "kbnook 1.2.3\n" {
+		t.Errorf("version = %q", out)
+	}
+	out, usage, err := sh.try("", "note", "write", "-h")
+	if !errors.Is(err, flag.ErrHelp) || out != "" || !strings.Contains(usage, "Usage: kbnook note write <id> [flags]") || !strings.Contains(usage, "-body-file") {
+		t.Errorf("note write -h: stdout %q, stderr %q, err %v", out, usage, err)
+	}
+	if sh.opens != 0 {
+		t.Errorf("help and version opened the store %d times", sh.opens)
+	}
+}

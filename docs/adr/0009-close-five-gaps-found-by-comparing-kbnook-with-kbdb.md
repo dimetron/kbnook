@@ -1,0 +1,65 @@
+---
+type: ADR
+title: Close five gaps found by comparing kbnook with kbdb
+description: "We close five of these gaps, in this order, adding no MCP tool and no dependency."
+tags: [adr]
+status: draft
+generated: { by: claude-code/fable-5.2, at: 2026-12-20T21:16:36Z }
+adr_status: proposed
+---
+
+# Context
+
+kbdb (`@dikolab/kbdb` 1.0.3, AGPL-3.0) is a closely comparable project: a file-based knowledge base for agents, served as a CLI and an MCP server, with no database server. It is much larger than kbnook (30 MCP tools, 33 commands, a background daemon, a WebAssembly search engine) and stores knowledge as sections split out of imported documents, where kbnook stores whole notes that agents write. We compared its documented features with ours to find what kbnook lacks and would be worse without. Only ideas are taken; its licence rules out its code.
+
+What kbdb has that kbnook does not:
+
+| kbdb feature | kbnook today |
+|---|---|
+| Capture policy in the MCP handshake: what to store, what not to store, correct instead of duplicating | instructions say when to write, nothing about what to leave out |
+| Revision history: a replaced section is retired, not deleted, and `history` walks the chain | `note_write`, `note_edit` and `note_delete` destroy the previous content; only the log line survives |
+| BM25F ranking with synonyms and stemming; a confidence per hit and an "unanswered" verdict | hits ranked by number of matched terms, then fixed field weights; no term rarity ([ADR 4](/adr/0004-search-lexically-in-memory-without-embeddings.md)) |
+| `check`, `gc`, `rebuild`: verify integrity and regenerate derived files | none; a hand-edited bundle can have a stale index, broken links or bad frontmatter and nothing reports it |
+| Search across several databases in one call, each hit naming its source | one notebook per call, so an agent with its own and a shared notebook searches twice |
+| Near-duplicate warning when learning something already stored | none; the same fact can be written under two IDs |
+| Vector and hybrid search, reranking, contradiction reports, consolidation proposals | none |
+| Typed neighbourhood edges (parent, sibling, references, similar) | untyped links and backlinks ([ADR 7](/adr/0007-expose-the-link-graph-and-define-no-ontology.md)) |
+| Auto-capture through MCP sampling | none |
+| Retrieval evaluation, query log and a `gaps` report | none |
+| Export and import for sync; bulk import of a directory of documents | none; a notebook is already a directory of plain files |
+| Stored skills and agent profiles, served as MCP prompts | none |
+
+The constraints that decide what to take are already recorded: ten tools ([ADR 5](/adr/0005-keep-the-mcp-surface-to-ten-tools.md)), no embedding model and no index files (ADR 4), plain OKF bundles on a blob store ([ADR 3](/adr/0003-store-notebooks-as-versioned-blobs-on-a-filesystem-or-s3.md)), and a shell command for anything a person needs ([ADR 8](/adr/0008-offer-every-tool-as-a-shell-command-too.md)).
+
+# Decision
+
+We close five of these gaps, in this order, adding no MCP tool and no dependency. Each is built and released on its own.
+
+1. **Capture policy.** The server instructions and the `note_write`, `note_edit` and `note_search` descriptions say what a notebook is for in the same words: search before answering; an empty search result is a gap to investigate, not a fact; store decisions, corrections and what cost effort to find; do not store what the code or its docs already say, summaries of the conversation, guesses or secrets; fix a wrong note in place instead of writing a second one. The sentences live in one constant that every surface quotes, with a test that they do.
+
+2. **Revision history.** A write, edit or delete keeps the content it replaces, under `history/<notebook>/<note-id>/<time>-<version>.md`, outside the bundle so the bundle stays plain OKF. The newest 20 revisions of a note are kept. `note_read` takes a `version` argument and returns the list of earlier revisions; a deleted note is still readable by version and is restored by writing it again. The command line gets `note history <id>`. This removes the one way an agent can destroy memory by mistake.
+
+3. **A notebook check, as a command only.** `kbnook notebook check` reports frontmatter that does not parse, links to missing notes, ADR numbers that are duplicated or skipped, supersession links that point one way only, stale notes, and an index that does not match the notes; `--fix` regenerates the index. It is not an MCP tool: it is maintenance for an operator or CI, and it is also how a directory of markdown copied into a bundle gets indexed.
+
+4. **BM25F ranking.** `note_search` keeps its arguments and its any-term matching, and ranks with BM25F over the same fields (title, tags, ID, description, body): rare terms count for more than common ones and long notes stop winning on length. Plural and common English suffixes are folded so "retry" finds "retries". The statistics are computed from the notes already loaded in memory, so there is still no index file. This replaces the ranking rule in ADR 4 and nothing else in it. Hits also carry `matched_terms`, so the caller sees a partial match as one.
+
+5. **Search across notebooks and a duplicate hint.** `note_search` accepts `notebooks`, a list searched in one call with each hit naming its notebook as it already does; this ends the omission of cross-notebook search in ADR 5. When `note_write` creates a note, its result lists up to three existing notes that rank highest for the new title and description, as `similar`, so the agent can merge instead of adding a duplicate. The hint is lexical and never blocks the write.
+
+Not taken:
+
+- **Vector or hybrid search, reranking, contradiction reports and consolidation proposals.** All need embeddings; ADR 4 stands. Revisit together if BM25F proves insufficient on real notebooks.
+- **Typed edges and a "similar" neighbourhood.** ADR 7 stands.
+- **Auto-capture through sampling.** Claude Code does not offer the capability, by kbdb's own measurement, so it would be inert for our main client.
+- **Evaluation harness, query log and gaps report.** Worth having once there are notebooks with real use to measure; nothing to measure yet.
+- **Export, import and bulk learning.** A notebook is already a directory of diffable files or an S3 prefix: `git`, `cp` and `aws s3 sync` move it, and item 3 indexes what was copied in.
+- **Stored skills and agents, MCP prompts and resources, a daemon.** Outside what a notebook is.
+
+# Consequences
+
+- Items 1 and 3 change no stored data and no tool schema. Item 4 changes the order of search results and the meaning of `score`; item 5 adds an optional argument and an output field; item 2 adds one optional argument and one output field to `note_read`. All are compatible for existing clients.
+- Item 2 roughly doubles the writes of every change (one extra blob put, plus deletes when trimming to 20) and makes storage grow with edits, bounded per note. `store.FS` must list `history/` separately from `bundles/`, which the key layout already allows.
+- History is not an audit trail: it is trimmed, and anyone who can write the store can remove it. On S3, bucket versioning remains the stronger guarantee.
+- Item 4 makes ranking depend on the whole notebook, so adding notes can reorder old results. Suffix folding is English-only and will occasionally conflate unrelated words.
+- Item 5 multiplies the cost of a search by the number of notebooks named; the list is capped at eight.
+- The command line gains two commands (`note history`, `notebook check`) that have no tool counterpart. ADR 8 requires a command for every tool, not the reverse.
+- Each item is accepted by building it: this record moves to accepted when the first one ships, and an item that is dropped is struck here with the reason.

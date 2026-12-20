@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"strings"
+	"time"
 )
 
 // OKFVersion is the Open Knowledge Format version the bundles conform to.
@@ -61,10 +63,27 @@ func (s *Service) appendLog(ctx context.Context, nb NotebookID, entry string) er
 			return err
 		}
 		_, err = s.store.Put(ctx, key, []byte(insertLogEntry(string(data), heading, entry)), cond)
-		if errors.Is(err, ErrConflict) && attempt < writeAttempts {
+		if errors.Is(err, ErrConflict) && attempt < bookkeepingAttempts && s.backOff(ctx, attempt) {
 			continue
 		}
 		return err
+	}
+}
+
+// bookkeepingAttempts bounds the retries of a log or index write. Every
+// writer of a notebook meets every other at these two files, so they get
+// more attempts than a note does, spaced out so the writers stop colliding.
+const bookkeepingAttempts = 12
+
+// backOff waits a short random time that grows with the attempt. It
+// reports false if ctx ended first.
+func (s *Service) backOff(ctx context.Context, attempt int) bool {
+	wait := time.Duration(attempt) * time.Duration(5+rand.IntN(20)) * time.Millisecond
+	select {
+	case <-time.After(wait):
+		return true
+	case <-ctx.Done():
+		return false
 	}
 }
 
@@ -89,12 +108,29 @@ func (s *Service) writeIndex(ctx context.Context, nb NotebookID) error {
 	if err != nil {
 		return err
 	}
-	notes, err := s.load(ctx, nb)
-	if err != nil {
+	key := noteKey(nb, indexID)
+	for attempt := 1; ; attempt++ {
+		// The index's version is read before the notes are. If another
+		// writer replaces the index in between, this write is refused and
+		// retried with a fresh view, so an index made from an older set of
+		// notes can never overwrite one made from a newer set.
+		_, version, err := s.store.Get(ctx, key)
+		cond := Cond{Version: version}
+		if errors.Is(err, ErrNotFound) {
+			cond = Cond{Absent: true}
+		} else if err != nil {
+			return err
+		}
+		notes, err := s.load(ctx, nb)
+		if err != nil {
+			return err
+		}
+		_, err = s.store.Put(ctx, key, []byte(formatIndex(meta, notes)), cond)
+		if errors.Is(err, ErrConflict) && attempt < bookkeepingAttempts && s.backOff(ctx, attempt) {
+			continue
+		}
 		return err
 	}
-	_, err = s.store.Put(ctx, noteKey(nb, indexID), []byte(formatIndex(meta, notes)), Cond{})
-	return err
 }
 
 // formatIndex renders an OKF index: one section for the notes at the bundle

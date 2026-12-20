@@ -1,6 +1,6 @@
 # KBnoOK
 
-A Go MCP server for AI Knowledge Notebooks: agents create notebooks, write notes and decision records, and search them through MCP tools. Each agent uses its own notebook as long-term memory.
+A Go MCP server for AI Knowledge Notebooks: agents create notebooks, write notes and decision records, and search them through MCP tools, or through the same operations as shell commands. Each agent uses its own notebook as long-term memory.
 
 Design and its reasons: `docs/architecture.md` and the ADRs in `docs/adr/`. A decision that changes one of them is recorded as a new ADR.
 
@@ -33,11 +33,12 @@ cmd/kbnook/          main: flags, wiring, transport selection. No logic.
 internal/notebook/   domain: types, rules, the Store interface it needs. Imports no MCP, no SQL.
 internal/store/      persistence implementing notebook.Store: FS and S3.
 internal/mcpserver/  MCP surface: one file per tool group, thin handlers that call internal/notebook.
+internal/cli/        the same operations as shell commands (`kbnook note read ...`), calling internal/notebook.
 docs/                the project's own OKF bundle: architecture and ADRs, written with kbnook.
 tmp/                 scratch and reference checkouts; ignored by git, never imported.
 ```
 
-Dependencies point inward: `mcpserver` → `notebook` ← `store`. `cmd/kbnook` is the only package that knows all three.
+Dependencies point inward: `mcpserver` and `cli` → `notebook` ← `store`. `cmd/kbnook` is the only package that knows all of them.
 
 ## Go practices
 
@@ -46,7 +47,7 @@ Dependencies point inward: `mcpserver` → `notebook` ← `store`. `cmd/kbnook` 
 - **`context.Context` first**, passed from the MCP handler down to the store.
 - **Errors**: wrap with `fmt.Errorf("doing x: %w", err)`; the domain exports sentinels (`notebook.ErrNotFound`, `notebook.ErrConflict`) and callers test with `errors.Is`.
 - **Logging**: `log/slog`, structured, to **stderr**. On stdio, stdout is the protocol stream; one stray byte there corrupts the session.
-- **Tests**: stdlib `testing`, table-driven, `t.Context()`, real `store.FS` on a `t.TempDir()` rather than mocks. Both stores pass the one contract in `internal/store/store_test.go`; the S3 run needs `KBNOOK_TEST_S3_BUCKET` (see `README.md`).
+- **Tests**: stdlib `testing`, table-driven, `t.Context()`, real `store.FS` on a `t.TempDir()` rather than mocks. Both stores pass the one contract in `internal/store/store_test.go`; the S3 run needs `KBNOOK_TEST_S3_BUCKET` (see `README.md`). `cmd/kbnook/e2e_test.go` runs the built binary as separate processes, on a directory always and on S3 with `task test:e2e`: anything that must hold between a server and a command is tested there.
 - **Names**: short lowercase packages named for what they provide (`notebook`, `store`); a symbol reads well with its package prefix (`notebook.Service`, `store.Open`).
 
 ## MCP conventions
@@ -56,6 +57,7 @@ Dependencies point inward: `mcpserver` → `notebook` ← `store`. `cmd/kbnook` 
 - **Typed handlers**: register with the generic `mcp.AddTool` and input/output structs. Schemas come from the structs; `jsonschema:"..."` tags are the per-argument documentation the model reads.
 - **Tool errors are results.** Returning a Go `error` from a typed handler yields `isError: true` with the message as content. Write that message for the calling model: what was wrong and what to try next.
 - **Bounded output.** Every list or search tool takes `limit` and `cursor` and returns `next_cursor`; long text is truncated with an explicit marker and a way to fetch the rest.
+- **Every tool has a shell command** in `internal/cli`, named `<noun> <verb>` after it, whose `--json` output uses the tool result's field names (ADR 8). Add or change them together.
 - **Annotations** state the truth: `ReadOnlyHint` on reads, `IdempotentHint` where repeats are safe, `DestructiveHint` on deletes.
 
 ## Done means

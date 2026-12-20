@@ -1,0 +1,391 @@
+package cli
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"strings"
+	"text/tabwriter"
+	"time"
+
+	"github.com/dimetron/kbnook/internal/notebook"
+)
+
+func (a *app) notebookList(ctx context.Context, args []string) error {
+	f := a.flags("notebook list", "", "List the notebooks, sorted by ID. The default notebook is marked with *.", false)
+	limit := f.Int("limit", 0, "max notebooks to print (default 20, max 100)")
+	cursor := f.String("cursor", "", "continue a previous listing")
+	if _, err := f.parse(args, 0, 0); err != nil {
+		return err
+	}
+	svc, _, err := a.open(ctx, "") // so the default notebook is listed
+	if err != nil {
+		return err
+	}
+	nbs, next, err := svc.Notebooks(ctx, notebook.Page{Limit: *limit, Cursor: *cursor})
+	if err != nil {
+		return err
+	}
+	out := struct {
+		Notebooks       []notebookView `json:"notebooks"`
+		DefaultNotebook string         `json:"default_notebook"`
+		NextCursor      string         `json:"next_cursor,omitempty"`
+	}{make([]notebookView, len(nbs)), string(a.DefaultNotebook), next}
+	for i, nb := range nbs {
+		out.Notebooks[i] = viewNotebook(nb)
+	}
+	defer a.more(f.json, next)
+	return a.emit(f.json, out, func(w io.Writer) {
+		tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
+		for _, nb := range out.Notebooks {
+			mark := " "
+			if nb.ID == out.DefaultNotebook {
+				mark = "*"
+			}
+			fmt.Fprintf(tw, "%s %s\t%s\t%s\n", mark, nb.ID, nb.Title, nb.Description)
+		}
+		tw.Flush()
+	})
+}
+
+func (a *app) notebookCreate(ctx context.Context, args []string) error {
+	f := a.flags("notebook create", "<id>", "Create an empty notebook: a separate wiki with its own notes, index and log.", false)
+	title := f.String("title", "", "display name (default: the ID)")
+	description := f.String("description", "", "one line saying what the notebook is about")
+	pos, err := f.parse(args, 1, 1)
+	if err != nil {
+		return err
+	}
+	id, err := notebook.ParseNotebookID(pos[0])
+	if err != nil {
+		return err
+	}
+	svc, _, err := a.open(ctx, pos[0]) // a named notebook is not created by open
+	if err != nil {
+		return err
+	}
+	nb, err := svc.CreateNotebook(ctx, id, *title, *description)
+	if err != nil {
+		return err
+	}
+	return a.emit(f.json, viewNotebook(nb), func(w io.Writer) { fmt.Fprintf(w, "created notebook %s\n", nb.ID) })
+}
+
+func (a *app) noteWrite(ctx context.Context, args []string) error {
+	f := a.flags("note write", "<id>", "Create a note, or replace an existing one. On an existing note, anything you\nleave out keeps its current value.", true)
+	body := f.String("body", "", "markdown body")
+	bodyFile := f.String("body-file", "", "read the body from this file; - is standard input")
+	title := f.String("title", "", "display title (default: the body's first heading, or the ID)")
+	description := f.String("description", "", "one sentence summarising the note")
+	typ := f.String("type", "", "OKF concept type such as Note, Playbook or Reference (default Note)")
+	tags := f.String("tags", "", "comma-separated tags; replaces the existing tags")
+	status := f.String("status", "", "draft, stable (the default) or deprecated")
+	staleAfter := f.String("stale-after", "", "when the note stops being trustworthy: 30d, 12h, 2w, a date, or never to clear")
+	ifVersion := f.String("if-version", "", "fail if the note's version is no longer this one")
+	createOnly := f.Bool("create-only", false, "fail if the note already exists")
+	summary := f.String("summary", "", "one line for the notebook log saying what changed and why")
+	pos, err := f.parse(args, 1, 1)
+	if err != nil {
+		return err
+	}
+	text, err := a.text("body", *body, *bodyFile)
+	if err != nil {
+		return err
+	}
+	id, err := notebook.ParseNoteID(pos[0])
+	if err != nil {
+		return err
+	}
+	st, err := notebook.ParseStatus(*status)
+	if err != nil {
+		return err
+	}
+	p := notebook.WriteParams{
+		ID:          id,
+		Type:        optional(*typ),
+		Title:       optional(*title),
+		Description: optional(*description),
+		Tags:        list(*tags),
+		Body:        optional(text),
+		IfVersion:   *ifVersion,
+		CreateOnly:  *createOnly,
+		Change:      a.change(*summary),
+	}
+	if st != "" {
+		p.Status = &st
+	}
+	if *staleAfter != "" {
+		at, err := notebook.ParseStaleAfter(*staleAfter, time.Now())
+		if err != nil {
+			return err
+		}
+		p.StaleAfter = &at
+	}
+	svc, nb, err := a.open(ctx, f.notebook)
+	if err != nil {
+		return err
+	}
+	n, created, err := svc.WriteNote(ctx, nb, p)
+	if err != nil {
+		return err
+	}
+	out := struct {
+		noteView
+		Created bool `json:"created"`
+	}{viewNote(nb, n), created}
+	return a.emit(f.json, out, func(w io.Writer) {
+		verb := "updated"
+		if created {
+			verb = "created"
+		}
+		printSaved(w, verb, out.noteView)
+	})
+}
+
+func (a *app) noteRead(ctx context.Context, args []string) error {
+	f := a.flags("note read", "<id>", "Print a note: what it is, its links and backlinks, then its body.\nThe IDs index and log print the notebook's table of contents and change history.", true)
+	raw := f.Bool("raw", false, "print only the body, e.g. to save it to a file")
+	pos, err := f.parse(args, 1, 1)
+	if err != nil {
+		return err
+	}
+	id, err := notebook.ParseNoteID(pos[0])
+	if err != nil {
+		return err
+	}
+	svc, nb, err := a.open(ctx, f.notebook)
+	if err != nil {
+		return err
+	}
+	n, err := svc.Note(ctx, nb, id)
+	if err != nil {
+		return err
+	}
+	out := readView{
+		noteView:   viewNote(nb, n),
+		Body:       n.Body,
+		TotalBytes: len(n.Body),
+		Extra:      n.Extra(),
+		Links:      []linkView{},
+		Backlinks:  []linkView{},
+	}
+	if !id.Reserved() { // the index and the log are not part of the graph
+		links, backlinks, err := svc.Graph(ctx, nb, n)
+		if err != nil {
+			return err
+		}
+		out.Links, out.LinksTotal = viewLinks(links), len(links)
+		out.Backlinks, out.BacklinksTotal = viewLinks(backlinks), len(backlinks)
+	}
+	return a.emit(f.json, out, func(w io.Writer) {
+		if *raw || id.Reserved() {
+			io.WriteString(w, n.Body)
+			return
+		}
+		printNote(w, out)
+	})
+}
+
+func (a *app) noteEdit(ctx context.Context, args []string) error {
+	f := a.flags("note edit", "<id>", "Change part of a note's body. With --old, replace that exact text with --new;\nwithout it, append --new to the end.", true)
+	oldText := f.String("old", "", "exact text to replace; must occur once unless --replace-all")
+	newText := f.String("new", "", "replacement text, or the text to append; empty with --old deletes that text")
+	newFile := f.String("new-file", "", "read the new text from this file; - is standard input")
+	replaceAll := f.Bool("replace-all", false, "replace every occurrence of --old")
+	summary := f.String("summary", "", "one line for the notebook log saying what changed and why")
+	pos, err := f.parse(args, 1, 1)
+	if err != nil {
+		return err
+	}
+	text, err := a.text("new", *newText, *newFile)
+	if err != nil {
+		return err
+	}
+	id, err := notebook.ParseNoteID(pos[0])
+	if err != nil {
+		return err
+	}
+	svc, nb, err := a.open(ctx, f.notebook)
+	if err != nil {
+		return err
+	}
+	n, err := svc.EditNote(ctx, nb, notebook.EditParams{ID: id, Old: *oldText, New: text, ReplaceAll: *replaceAll, Change: a.change(*summary)})
+	if err != nil {
+		return err
+	}
+	out := viewNote(nb, n)
+	return a.emit(f.json, out, func(w io.Writer) { printSaved(w, "updated", out) })
+}
+
+func (a *app) noteList(ctx context.Context, args []string) error {
+	f := a.flags("note list", "", "List notes, sorted by ID: their ID, type, status and title.", true)
+	prefix := f.String("prefix", "", "only notes whose ID starts with this, e.g. adr/")
+	typ := f.String("type", "", "only notes of this OKF type, e.g. ADR")
+	tag := f.String("tag", "", "only notes carrying this tag")
+	linkedTo := f.String("linked-to", "", "only notes that link to this note: its backlinks")
+	limit := f.Int("limit", 0, "max notes to print (default 20, max 100)")
+	cursor := f.String("cursor", "", "continue a previous listing")
+	if _, err := f.parse(args, 0, 0); err != nil {
+		return err
+	}
+	p := notebook.ListParams{Prefix: *prefix, Type: *typ, Tag: *tag, Page: notebook.Page{Limit: *limit, Cursor: *cursor}}
+	if *linkedTo != "" {
+		id, err := notebook.ParseNoteID(*linkedTo)
+		if err != nil {
+			return &notebook.ValidationError{Field: "linked-to", Reason: "is not a valid note ID"}
+		}
+		p.LinkedTo = id
+	}
+	svc, nb, err := a.open(ctx, f.notebook)
+	if err != nil {
+		return err
+	}
+	notes, next, err := svc.ListNotes(ctx, nb, p)
+	if err != nil {
+		return err
+	}
+	out := struct {
+		Notes      []noteView `json:"notes"`
+		NextCursor string     `json:"next_cursor,omitempty"`
+	}{make([]noteView, len(notes)), next}
+	for i, n := range notes {
+		out.Notes[i] = viewNote(nb, n)
+	}
+	defer a.more(f.json, next)
+	return a.emit(f.json, out, func(w io.Writer) { printNotes(w, out.Notes) })
+}
+
+func (a *app) noteSearch(ctx context.Context, args []string) error {
+	f := a.flags("note search", "<query>", "Full-text search over one notebook. A note matches if any word or \"quoted\nphrase\" occurs; notes matching more of them come first. The search is lexical.", true)
+	typ := f.String("type", "", "only notes of this OKF type, e.g. ADR")
+	tag := f.String("tag", "", "only notes carrying this tag")
+	limit := f.Int("limit", 0, "max hits to print (default 20, max 100)")
+	cursor := f.String("cursor", "", "continue a previous search")
+	pos, err := f.parse(args, 1, -1)
+	if err != nil {
+		return err
+	}
+	svc, nb, err := a.open(ctx, f.notebook)
+	if err != nil {
+		return err
+	}
+	hits, next, err := svc.Search(ctx, nb, notebook.SearchParams{
+		Query: strings.Join(pos, " "), Type: *typ, Tag: *tag, Page: notebook.Page{Limit: *limit, Cursor: *cursor},
+	})
+	if err != nil {
+		return err
+	}
+	type hitView struct {
+		noteView
+		Score   int    `json:"score"`
+		Snippet string `json:"snippet"`
+		Start   int    `json:"start"`
+		End     int    `json:"end"`
+	}
+	out := struct {
+		Hits       []hitView `json:"hits"`
+		NextCursor string    `json:"next_cursor,omitempty"`
+	}{make([]hitView, len(hits)), next}
+	for i, h := range hits {
+		out.Hits[i] = hitView{viewNote(nb, h.Note), h.Score, h.Snippet, h.Start, h.End}
+	}
+	defer a.more(f.json, next)
+	return a.emit(f.json, out, func(w io.Writer) {
+		for _, h := range out.Hits {
+			fmt.Fprintf(w, "%s  %s\n", h.ID, h.Title)
+			if snippet := strings.Join(strings.Fields(h.Snippet), " "); snippet != "" {
+				fmt.Fprintf(w, "    %s\n", snippet)
+			}
+		}
+	})
+}
+
+func (a *app) noteDelete(ctx context.Context, args []string) error {
+	f := a.flags("note delete", "<id>", "Delete a note permanently. For knowledge that is merely outdated, prefer\n'note write <id> --status deprecated', which keeps links and history.", true)
+	summary := f.String("summary", "", "one line for the notebook log saying why it was deleted")
+	pos, err := f.parse(args, 1, 1)
+	if err != nil {
+		return err
+	}
+	id, err := notebook.ParseNoteID(pos[0])
+	if err != nil {
+		return err
+	}
+	svc, nb, err := a.open(ctx, f.notebook)
+	if err != nil {
+		return err
+	}
+	if err := svc.DeleteNote(ctx, nb, id, a.change(*summary)); err != nil {
+		return err
+	}
+	out := struct {
+		Notebook string `json:"notebook"`
+		Deleted  string `json:"deleted"`
+	}{string(nb), string(id)}
+	return a.emit(f.json, out, func(w io.Writer) { fmt.Fprintf(w, "deleted %s\n", id) })
+}
+
+func (a *app) adrCreate(ctx context.Context, args []string) error {
+	f := a.flags("adr create", "<title>", "Record an architecture decision as the notebook's next numbered ADR, a note at\nadr/NNNN-title with Context, Decision and Consequences sections.", true)
+	contextText := f.String("context", "", "markdown: the situation that makes a decision necessary, and the options considered")
+	decision := f.String("decision", "", "markdown: what was decided; its first sentence becomes the description")
+	decisionFile := f.String("decision-file", "", "read the decision from this file; - is standard input")
+	consequences := f.String("consequences", "", "markdown: what becomes easier, harder or required as a result")
+	status := f.String("status", "", "proposed (the default), accepted or rejected")
+	supersedes := f.String("supersedes", "", "comma-separated earlier ADRs this one replaces, as numbers or note IDs")
+	pos, err := f.parse(args, 1, -1)
+	if err != nil {
+		return err
+	}
+	text, err := a.text("decision", *decision, *decisionFile)
+	if err != nil {
+		return err
+	}
+	st := notebook.ADRProposed
+	if *status != "" {
+		if st, err = notebook.ParseADRStatus(*status); err != nil {
+			return err
+		}
+	}
+	svc, nb, err := a.open(ctx, f.notebook)
+	if err != nil {
+		return err
+	}
+	n, err := svc.CreateADR(ctx, nb, notebook.ADRParams{
+		Title:        strings.Join(pos, " "),
+		Context:      *contextText,
+		Decision:     text,
+		Consequences: *consequences,
+		Status:       st,
+		Supersedes:   list(*supersedes),
+		Change:       a.change(""),
+	})
+	if err != nil {
+		return err
+	}
+	out := viewNote(nb, n)
+	return a.emit(f.json, out, func(w io.Writer) { printSaved(w, "created", out) })
+}
+
+func (a *app) adrUpdate(ctx context.Context, args []string) error {
+	f := a.flags("adr update", "<adr> <status>", "Change the status of an ADR, named by its number or note ID, to proposed,\naccepted, rejected or deprecated. To replace a decision, use 'adr create --supersedes'.", true)
+	summary := f.String("summary", "", "one line for the notebook log saying why the status changed")
+	pos, err := f.parse(args, 2, 2)
+	if err != nil {
+		return err
+	}
+	st, err := notebook.ParseADRStatus(pos[1])
+	if err != nil {
+		return err
+	}
+	svc, nb, err := a.open(ctx, f.notebook)
+	if err != nil {
+		return err
+	}
+	n, err := svc.SetADRStatus(ctx, nb, pos[0], st, a.change(*summary))
+	if err != nil {
+		return err
+	}
+	out := viewNote(nb, n)
+	return a.emit(f.json, out, func(w io.Writer) { fmt.Fprintf(w, "%s is now %s\n", out.ID, out.ADRStatus) })
+}

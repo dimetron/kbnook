@@ -24,8 +24,10 @@ import (
 // An object's version is a hash of its content, which makes edits made behind
 // the server's back visible as a version change.
 //
-// Conditional writes are atomic within one process. Two processes writing the
-// same root can still overwrite each other; run one server per directory.
+// Conditional writes are atomic between the processes that share the root,
+// a server and the commands run beside it: they take a lock file for the
+// check and the write. A hand edit takes no lock, so an editor saving a file
+// at the same instant as a write can still win or lose silently.
 type FS struct {
 	root string
 
@@ -76,6 +78,13 @@ func (s *FS) Put(_ context.Context, key string, data []byte, cond notebook.Cond)
 
 	path := s.path(key)
 	if cond.Absent || cond.Version != "" {
+		// The check and the write that follows must not interleave with
+		// another process using this directory, a command beside a server.
+		unlock, err := s.lock()
+		if err != nil {
+			return "", fmt.Errorf("put %q: %w", key, err)
+		}
+		defer unlock()
 		cur, err := os.ReadFile(path)
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
@@ -90,15 +99,35 @@ func (s *FS) Put(_ context.Context, key string, data []byte, cond notebook.Cond)
 			return "", fmt.Errorf("put %q: version changed: %w", key, notebook.ErrConflict)
 		}
 	}
-	if err := writeAtomic(path, data); err != nil {
+	if err := writeAtomic(path, data, cond.Absent); err != nil {
+		if errors.Is(err, fs.ErrExist) {
+			return "", fmt.Errorf("put %q: already exists: %w", key, notebook.ErrConflict)
+		}
 		return "", fmt.Errorf("put %q: %w", key, err)
 	}
 	return version(data), nil
 }
 
+// lock takes the directory's lock, shared by every process that opens this
+// directory as a store, and returns the function that releases it. The lock
+// is a hidden file, which List skips. It is advisory and relies on the
+// filesystem's locking, which local disks and container volumes provide.
+func (s *FS) lock() (func(), error) {
+	f, err := os.OpenFile(filepath.Join(s.root, ".lock"), os.O_CREATE|os.O_RDWR, 0o644)
+	if err != nil {
+		return nil, fmt.Errorf("open lock file: %w", err)
+	}
+	if err := lockFile(f); err != nil {
+		return nil, errors.Join(fmt.Errorf("lock store directory: %w", err), f.Close())
+	}
+	return func() { f.Close() }, nil // closing releases the lock
+}
+
 // writeAtomic replaces path with data through a rename, so a reader or a
-// crash never sees a half-written file.
-func writeAtomic(path string, data []byte) (err error) {
+// crash never sees a half-written file. With create set it instead links
+// the finished file into place, which fails with fs.ErrExist if path
+// exists: unlike a check before a rename, that holds between processes.
+func writeAtomic(path string, data []byte, create bool) (err error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
@@ -119,6 +148,16 @@ func writeAtomic(path string, data []byte) (err error) {
 	}
 	if err = os.Chmod(tmp.Name(), 0o644); err != nil {
 		return err
+	}
+	if create {
+		if err = os.Link(tmp.Name(), path); err == nil {
+			return os.Remove(tmp.Name())
+		}
+		if errors.Is(err, fs.ErrExist) {
+			return err
+		}
+		// No hard links here (some network and FAT filesystems): fall back
+		// to the rename, which the caller's check guards within a process.
 	}
 	return os.Rename(tmp.Name(), path)
 }
