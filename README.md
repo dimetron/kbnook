@@ -63,6 +63,8 @@ Any client, over stdio:
 }
 ```
 
+kagent, in a cluster: [`examples/kagent`](examples/kagent/README.md) has the server's manifests, a `RemoteMCPServer` and an Agent that uses a notebook as its memory.
+
 Two agents that should share memory use the same notebook name. Shared knowledge beside private memory goes in a separate notebook made with `notebook_create` and named in the `notebook` argument.
 
 ## Tools
