@@ -1,6 +1,9 @@
-// Command kbnook is an MCP server for AI knowledge notebooks.
+// Command kbnook is an MCP server and a command line for AI knowledge
+// notebooks.
 //
-// It speaks MCP over stdio by default and over Streamable HTTP with --http.
+// Without a command, or with "serve", it speaks MCP over stdio by default and
+// over Streamable HTTP with --http. Any other command ("note read", "adr
+// create", ...) runs once against the same notebooks and exits.
 // Notebooks live in a local directory by default, or in an S3 bucket when
 // --data is an s3:// URL.
 package main
@@ -26,13 +29,14 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/dimetron/kbnook/internal/cli"
 	"github.com/dimetron/kbnook/internal/mcpserver"
 	"github.com/dimetron/kbnook/internal/notebook"
 	"github.com/dimetron/kbnook/internal/store"
 )
 
 func main() {
-	if err := run(context.Background(), os.Args[1:], os.Getenv, os.Stderr); err != nil {
+	if err := run(context.Background(), os.Args[1:], os.Getenv, os.Stdin, os.Stdout, os.Stderr); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return
 		}
@@ -48,6 +52,10 @@ type config struct {
 	notebook notebook.NotebookID
 	token    string
 	s3       store.S3Config
+	// command is the CLI command to run instead of serving; empty to serve.
+	command []string
+	// actor is recorded as the author of changes made by CLI commands.
+	actor string
 }
 
 func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (config, error) {
@@ -72,9 +80,12 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (c
 	fs.StringVar(&nb, "notebook", env("default", "KBNOOK_NOTEBOOK"), "notebook that tools use when the caller names none: the agent's own memory (env KBNOOK_NOTEBOOK)")
 	fs.StringVar(&cfg.s3.Endpoint, "s3-endpoint", env("", "AWS_ENDPOINT_URL_S3", "AWS_ENDPOINT_URL"), "S3 endpoint URL for non-AWS services such as MinIO (env AWS_ENDPOINT_URL_S3)")
 	fs.StringVar(&cfg.s3.Region, "s3-region", env("", "AWS_REGION", "AWS_DEFAULT_REGION"), "S3 region (env AWS_REGION)")
+	fs.StringVar(&cfg.actor, "actor", env("kbnook-cli/"+buildVersion(), "KBNOOK_ACTOR"), "who a command's changes are attributed to in the notebook log, e.g. human:ada (env KBNOOK_ACTOR)")
 	fs.BoolVar(&showVers, "version", false, "print the version and exit")
 	fs.Usage = func() {
-		fmt.Fprintln(stderr, "Usage: kbnook [flags]")
+		fmt.Fprintln(stderr, "Usage: kbnook [flags] [command]")
+		fmt.Fprintln(stderr)
+		fmt.Fprintln(stderr, "Without a command kbnook serves MCP. 'kbnook help' lists the commands.")
 		fmt.Fprintln(stderr)
 		fs.PrintDefaults()
 		fmt.Fprintln(stderr)
@@ -85,8 +96,18 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (c
 	if err := fs.Parse(args); err != nil {
 		return config{}, err
 	}
-	if fs.NArg() > 0 {
-		return config{}, fmt.Errorf("unexpected argument %q; kbnook takes only flags", fs.Arg(0))
+	switch {
+	case fs.NArg() == 0:
+	case fs.Arg(0) == "serve":
+		// "serve" names the default; its flags may follow it.
+		if err := fs.Parse(fs.Args()[1:]); err != nil {
+			return config{}, err
+		}
+		if fs.NArg() > 0 {
+			return config{}, fmt.Errorf("unexpected argument %q after serve", fs.Arg(0))
+		}
+	default:
+		cfg.command = fs.Args()
 	}
 	if showVers {
 		fmt.Fprintln(stderr, "kbnook", buildVersion())
@@ -129,13 +150,33 @@ func buildVersion() string {
 	return "(devel)"
 }
 
-func run(ctx context.Context, args []string, getenv func(string) string, stderr io.Writer) error {
+func run(ctx context.Context, args []string, getenv func(string) string, stdin io.Reader, stdout, stderr io.Writer) error {
 	cfg, err := parseConfig(args, getenv, stderr)
 	if err != nil {
 		return err
 	}
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	if len(cfg.command) > 0 {
+		// A command reports its own errors; only absorbed failures are logged.
+		logger := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
+		return cli.Run(ctx, cli.Config{
+			Open: func(ctx context.Context) (*notebook.Service, error) {
+				st, err := openStore(ctx, cfg)
+				if err != nil {
+					return nil, err
+				}
+				return notebook.NewService(st, notebook.WithLogger(logger)), nil
+			},
+			DefaultNotebook: cfg.notebook,
+			Actor:           cfg.actor,
+			Version:         buildVersion(),
+			Stdin:           stdin,
+			Stdout:          stdout,
+			Stderr:          stderr,
+		}, cfg.command)
+	}
 
 	// stdout is the protocol stream on stdio: all logging goes to stderr.
 	logger := slog.New(slog.NewJSONHandler(stderr, nil))

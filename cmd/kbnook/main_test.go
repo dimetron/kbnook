@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -29,16 +30,16 @@ func TestParseConfig(t *testing.T) {
 		{
 			name: "flags",
 			args: []string{"--data", "/d", "--http", ":9", "--notebook", "agent-a"},
-			want: config{data: "/d", http: ":9", notebook: "agent-a"},
+			want: config{data: "/d", http: ":9", notebook: "agent-a", actor: "kbnook-cli/(devel)"},
 		},
 		{
 			name: "environment",
 			env: map[string]string{
-				"KBNOOK_DATA": "s3://b/p", "KBNOOK_HTTP": ":8080", "KBNOOK_NOTEBOOK": "agent-b", "KBNOOK_TOKEN": "t",
+				"KBNOOK_DATA": "s3://b/p", "KBNOOK_HTTP": ":8080", "KBNOOK_NOTEBOOK": "agent-b", "KBNOOK_TOKEN": "t", "KBNOOK_ACTOR": "human:ada",
 				"AWS_ENDPOINT_URL_S3": "http://minio:9000", "AWS_REGION": "eu-west-1", "AWS_ACCESS_KEY_ID": "k", "AWS_SECRET_ACCESS_KEY": "s",
 			},
 			want: config{
-				data: "s3://b/p", http: ":8080", notebook: "agent-b", token: "t",
+				data: "s3://b/p", http: ":8080", notebook: "agent-b", token: "t", actor: "human:ada",
 				s3: store.S3Config{Endpoint: "http://minio:9000", Region: "eu-west-1", AccessKey: "k", SecretKey: "s"},
 			},
 		},
@@ -46,10 +47,20 @@ func TestParseConfig(t *testing.T) {
 			name: "a flag beats the environment",
 			args: []string{"--data", "/flag"},
 			env:  map[string]string{"KBNOOK_DATA": "/env"},
-			want: config{data: "/flag", notebook: "default"},
+			want: config{data: "/flag", notebook: "default", actor: "kbnook-cli/(devel)"},
 		},
 		{name: "invalid notebook", args: []string{"--data", "/d", "--notebook", "Not Valid"}, wantErr: "--notebook"},
-		{name: "stray argument", args: []string{"--data", "/d", "serve"}, wantErr: "unexpected argument"},
+		{
+			name: "serve names the default and takes flags after it",
+			args: []string{"--data", "/d", "serve", "--http", ":9"},
+			want: config{data: "/d", http: ":9", notebook: "default", actor: "kbnook-cli/(devel)"},
+		},
+		{name: "stray argument after serve", args: []string{"--data", "/d", "serve", "now"}, wantErr: "unexpected argument"},
+		{
+			name: "anything else is a command, kept with its own flags",
+			args: []string{"--data", "/d", "--actor", "human:ada", "note", "read", "x", "--json"},
+			want: config{data: "/d", notebook: "default", actor: "human:ada", command: []string{"note", "read", "x", "--json"}},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -63,7 +74,7 @@ func TestParseConfig(t *testing.T) {
 			if err != nil {
 				t.Fatalf("parseConfig: %v", err)
 			}
-			if got != tt.want {
+			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("config = %+v, want %+v", got, tt.want)
 			}
 		})

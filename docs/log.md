@@ -2,6 +2,12 @@
 
 ## 2026-12-20
 * **Update**: [kbnook architecture](/architecture.md) (claude-code/fable-5.2)
+* **Update**: [kbnook architecture](/architecture.md) - describe the command line (claude-code/fable-5.2)
+* **Update**: [kbnook architecture](/architecture.md) (claude-code/fable-5.2)
+* **Update**: [kbnook architecture](/architecture.md) (claude-code/fable-5.2)
+* **Update**: [kbnook architecture](/architecture.md) (claude-code/fable-5.2)
+* **Creation**: [Offer every tool as a shell command too](/adr/0008-offer-every-tool-as-a-shell-command-too.md) (claude-code/fable-5.2)
+* **Update**: [kbnook architecture](/architecture.md) (claude-code/fable-5.2)
 * **Update**: [kbnook architecture](/architecture.md) - describe the link graph (claude-code/fable-5.2)
 * **Creation**: [Expose the link graph and define no ontology](/adr/0007-expose-the-link-graph-and-define-no-ontology.md) (claude-code/fable-5.2)
 * **Creation**: [kbnook architecture](/architecture.md) - initial design (claude-code/fable-5.2)
