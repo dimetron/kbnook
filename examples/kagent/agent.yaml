@@ -1,0 +1,64 @@
+# A kagent Agent with a kbnook notebook as its memory (kagent v1.1, API v1alpha3).
+#
+#   kubectl apply -f agent.yaml
+#
+# Change harnessRef and modelConfig to the names your kagent has
+# (kubectl -n kagent get harness,modelconfig).
+apiVersion: api.kagent.dev/v1alpha3
+kind: RemoteMCPServer
+metadata:
+  name: kbnook
+  namespace: kagent
+spec:
+  description: Agent memory (kbnook), notebooks of markdown notes that agents write, read, search and link
+  protocol: STREAMABLE_HTTP
+  # /mcp is the server's default notebook (KBNOOK_NOTEBOOK), shared by every
+  # Agent that uses this object. For a notebook of one Agent, make a second
+  # RemoteMCPServer with /mcp/<notebook>; kbnook creates it on first use.
+  url: http://kbnook.kbnook.svc.cluster.local:8080/mcp
+  headersFrom:
+    - name: Authorization
+      valueFrom: { type: Secret, name: kbnook-token, key: authorization }
+  timeout: 30s
+  sseReadTimeout: 5m0s
+  terminateOnClose: true
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: memory-example
+  namespace: kagent
+spec:
+  harnessRef:
+    name: kagent-default
+  template:
+    inline:
+      description: Answers questions and remembers what it learned between Sessions
+      modelConfig:
+        name: default-model-config
+      systemPrompt: |
+        You are a helpful assistant.
+
+        # Memory
+        You have a notebook that outlives the Session (tools note_search, note_read,
+        note_list, note_write, note_edit). Other agents write to it too: keep your
+        notes under the id prefix "memory-example/".
+        - Before you answer, note_search the notebook for the subject of the question.
+        - When you learn a fact that a later Session will need, note_write it: one
+          subject per note, a short id, a title.
+        - Say "from my notes" only about what a note tool returned in this Session.
+        - Never write a secret, a token or a password into a note.
+        - If a memory tool fails, answer without it and say so.
+      tools:
+        - mcp:
+            server:
+              kind: RemoteMCPServer
+              name: kbnook
+            # Name the tools the Agent needs. Without this list it gets all ten,
+            # note_delete and the ADR tools included.
+            tools:
+              - note_search
+              - note_read
+              - note_list
+              - note_write
+              - note_edit

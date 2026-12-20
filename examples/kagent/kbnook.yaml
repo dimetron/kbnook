@@ -1,0 +1,85 @@
+# kbnook in a cluster, as the memory of kagent Agents: one server, notebooks on a
+# volume, a bearer token on the port.
+#
+#   kubectl create namespace kbnook
+#   TOKEN="$(openssl rand -hex 32)"
+#   kubectl -n kbnook create secret generic kbnook-token --from-literal=token="$TOKEN"
+#   kubectl -n kagent create secret generic kbnook-token --from-literal=authorization="Bearer $TOKEN"
+#   kubectl apply -f kbnook.yaml
+#
+# The token is in two Secrets because a Secret is read only in its own namespace:
+# the server reads it here, kagent reads it beside the RemoteMCPServer.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: kbnook-data
+  namespace: kbnook
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kbnook
+  namespace: kbnook
+spec:
+  # The volume is ReadWriteOnce, so the old pod must stop before the new one
+  # starts. For more than one replica keep the notebooks in S3: set KBNOOK_DATA
+  # to s3://bucket/prefix (README, "Configuration") and drop the volume.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: { app: kbnook }
+  template:
+    metadata:
+      labels: { app: kbnook }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+      containers:
+        - name: kbnook
+          # Pin a release; the tag has no "v".
+          image: ghcr.io/dimetron/kbnook:0.0.3
+          env:
+            - { name: KBNOOK_HTTP, value: ":8080" }
+            - { name: KBNOOK_DATA, value: /data }
+            # The notebook behind /mcp. An Agent with a notebook of its own uses
+            # /mcp/<notebook> in its RemoteMCPServer instead.
+            - { name: KBNOOK_NOTEBOOK, value: agents }
+            - name: KBNOOK_TOKEN
+              valueFrom: { secretKeyRef: { name: kbnook-token, key: token } }
+          ports:
+            - { name: http, containerPort: 8080 }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 256Mi }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: kbnook-data }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kbnook
+  namespace: kbnook
+spec:
+  selector: { app: kbnook }
+  ports:
+    - { name: http, port: 8080, targetPort: http }
