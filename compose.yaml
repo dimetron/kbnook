@@ -1,0 +1,21 @@
+# kbnook on Streamable HTTP with notebooks on a local volume:
+#
+#   docker compose up --build
+#
+# Each agent connects to its own notebook at http://localhost:8080/mcp/<notebook>.
+services:
+  kbnook:
+    build: .
+    image: kbnook:local
+    ports:
+      - "127.0.0.1:${KBNOOK_PORT:-8080}:8080"
+    environment:
+      # Uncomment to require "Authorization: Bearer <token>" from clients.
+      # KBNOOK_TOKEN: ${KBNOOK_TOKEN:?set KBNOOK_TOKEN}
+      KBNOOK_NOTEBOOK: default
+    volumes:
+      - kbnook-data:/data
+    restart: unless-stopped
+
+volumes:
+  kbnook-data:

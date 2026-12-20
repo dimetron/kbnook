@@ -1,0 +1,146 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+version: '3'
+
+# Fail a command on its first error, on an unset variable, and when any
+# stage of a pipe fails.
+set: [errexit, nounset, pipefail]
+
+vars:
+  BIN: '{{.ROOT_DIR}}/tmp/bin/kbnook' # tmp/ is git-ignored
+  IMAGE: kbnook:local
+  PLATFORMS: linux/amd64,linux/arm64
+  # Host ports for the compose stacks; override when they are taken:
+  #   task docker:up KBNOOK_PORT=18080
+  KBNOOK_PORT: '{{.KBNOOK_PORT | default "8080"}}'
+  MINIO_PORT: '{{.MINIO_PORT | default "9000"}}'
+
+tasks:
+  default:
+    desc: List the tasks
+    silent: true
+    cmd: task --list
+
+  check:
+    desc: 'The gate from AGENTS.md: format, vet and race tests'
+    cmds:
+      - task: fmt:check
+      - task: vet
+      - task: test
+
+  fmt:
+    desc: Format the Go code
+    cmd: gofmt -w cmd internal
+
+  fmt:check:
+    desc: Fail if any Go file is not gofmt-formatted
+    silent: true
+    cmd: |
+      unformatted=$(gofmt -l cmd internal)
+      if [ -n "$unformatted" ]; then
+        echo "not gofmt-formatted (run: task fmt):"
+        echo "$unformatted"
+        exit 1
+      fi
+
+  vet:
+    desc: Run go vet
+    cmd: go vet ./...
+
+  test:
+    desc: 'Run the tests with the race detector; pass go test flags after --, e.g. task test -- -run TestSearch ./internal/notebook'
+    cmd: go test -race {{.CLI_ARGS | default "./..."}}
+
+  test:s3:
+    desc: Run the store contract against a throwaway MinIO in Docker
+    vars:
+      COMPOSE: docker compose -p kbnook-test -f compose.yaml -f compose.s3.yaml
+      S3_PORT: '{{.S3_PORT | default "19000"}}'
+    env:
+      MINIO_PORT: '{{.S3_PORT}}'
+      KBNOOK_TEST_S3_BUCKET: kbnook
+      AWS_ENDPOINT_URL_S3: 'http://localhost:{{.S3_PORT}}'
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: kbnook
+      AWS_SECRET_ACCESS_KEY: kbnook-dev-secret
+    cmds:
+      - defer: '{{.COMPOSE}} down --volumes'
+      - '{{.COMPOSE}} up --detach --wait minio'
+      - go test -race -count=1 -run TestS3 -v ./internal/store
+
+  fuzz:
+    desc: 'Fuzz the frontmatter parser; FUZZTIME sets how long, e.g. task fuzz FUZZTIME=2m'
+    vars:
+      FUZZTIME: '{{.FUZZTIME | default "30s"}}'
+    cmd: go test ./internal/notebook -run '^$' -fuzz FuzzParseNote -fuzztime {{.FUZZTIME}}
+
+  build:
+    desc: Build the kbnook binary into tmp/bin
+    sources:
+      - go.mod
+      - go.sum
+      - cmd/**/*.go
+      - internal/**/*.go
+    generates:
+      - '{{.BIN}}'
+    cmd: go build -o {{.BIN}} ./cmd/kbnook
+
+  install:
+    desc: Install kbnook into Go's bin directory (GOBIN, or GOPATH/bin)
+    vars:
+      GOBIN_DIR:
+        sh: 'dir=$(go env GOBIN); echo "${dir:-$(go env GOPATH)/bin}"'
+    cmds:
+      - go install ./cmd/kbnook
+      - cmd: echo "installed {{.GOBIN_DIR}}/kbnook"
+        silent: true
+
+  run:
+    desc: 'Serve on stdio from a local build; pass kbnook flags after --, e.g. task run -- --http :8080'
+    deps: [build]
+    interactive: true
+    cmd: '{{.BIN}} {{.CLI_ARGS}}'
+
+  verify:
+    desc: 'Smoke-test the built binary over stdio: initialize, tools/list and one tool call'
+    deps: [build]
+    vars:
+      DATA:
+        sh: mktemp -d
+    cmds:
+      - defer: rm -rf {{.DATA}}
+      - .agents/skills/mcp-verify/smoke.sh {{.BIN}} --data {{.DATA}} -- notebook_list '{}'
+
+  docker:build:
+    desc: Build the container image for this machine
+    cmd: docker build -t {{.IMAGE}} .
+
+  docker:multiarch:
+    desc: Build the image for every published platform without pushing, as CI does
+    cmd: docker buildx build --platform {{.PLATFORMS}} -t {{.IMAGE}} .
+
+  docker:up:
+    desc: Serve over HTTP in Docker with notebooks on a volume
+    env:
+      KBNOOK_PORT: '{{.KBNOOK_PORT}}'
+    cmds:
+      - docker compose up --build --detach --wait
+      - cmd: 'echo "MCP endpoint: http://localhost:{{.KBNOOK_PORT}}/mcp/<notebook>"'
+        silent: true
+
+  docker:up:s3:
+    desc: Serve over HTTP in Docker with notebooks in a local MinIO
+    env:
+      KBNOOK_PORT: '{{.KBNOOK_PORT}}'
+      MINIO_PORT: '{{.MINIO_PORT}}'
+    cmds:
+      - docker compose -f compose.yaml -f compose.s3.yaml up --build --detach --wait
+      - cmd: 'echo "MCP endpoint: http://localhost:{{.KBNOOK_PORT}}/mcp/<notebook>"'
+        silent: true
+
+  docker:down:
+    desc: Stop the compose stack; volumes are kept
+    cmd: docker compose -f compose.yaml -f compose.s3.yaml down
+
+  clean:
+    desc: Remove local build output
+    cmd: rm -rf tmp/bin

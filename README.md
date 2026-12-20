@@ -1,0 +1,136 @@
+# KBnoOK
+
+An MCP server that gives AI agents knowledge notebooks: isolated wikis of markdown notes that an agent writes, reads, searches and updates through MCP tools.
+
+- **Agent memory.** Every agent gets its own notebook and uses it by default, so its notes persist across sessions and never mix with another agent's.
+- **Open format.** A notebook is a directory of markdown files in the [Open Knowledge Format](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md) (OKF v0.2). People can read, edit and version the same files.
+- **A graph, not an ontology.** Notes link to each other with markdown links; every read returns a note's links and backlinks, so an agent can walk from one fact to the ones around it.
+- **Decision records.** Architecture decisions are numbered ADRs with status and supersession handled by the server.
+- **Small to run.** One static binary or a 22 MB container. Notebooks live in a local directory by default or in S3. There is no database.
+
+The design and its reasons are in [docs/architecture.md](docs/architecture.md) and the ADRs under [docs/adr/](docs/adr/).
+
+## Run
+
+Locally over stdio, with notebooks in `~/.kbnook`:
+
+```sh
+go build -o kbnook ./cmd/kbnook
+./kbnook --notebook my-agent
+```
+
+In Docker over Streamable HTTP, with notebooks on a volume:
+
+```sh
+docker compose up --build
+# MCP endpoint: http://localhost:8080/mcp/<notebook>
+```
+
+In Docker with notebooks in S3 (a local MinIO here):
+
+```sh
+docker compose -f compose.yaml -f compose.s3.yaml up --build
+```
+
+For AWS S3, set `KBNOOK_DATA=s3://bucket/prefix` and give the container a role or `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`. The bucket must exist. The S3 service must support conditional writes (`If-Match` / `If-None-Match` on PutObject); AWS S3 and MinIO do.
+
+If port 8080 is taken, set `KBNOOK_PORT`: `KBNOOK_PORT=18080 docker compose up`.
+
+## Connect an agent
+
+Each agent names its own notebook, in the URL over HTTP or with a flag on stdio. The notebook is created the first time the agent uses it.
+
+Claude Code, over HTTP:
+
+```sh
+claude mcp add --transport http kbnook http://localhost:8080/mcp/claude-code
+```
+
+Any client, over stdio:
+
+```json
+{
+  "mcpServers": {
+    "kbnook": {
+      "command": "/path/to/kbnook",
+      "args": ["--notebook", "my-agent"]
+    }
+  }
+}
+```
+
+Two agents that should share memory use the same notebook name. Shared knowledge beside private memory goes in a separate notebook made with `notebook_create` and named in the `notebook` argument.
+
+## Tools
+
+| Tool | What it does |
+|---|---|
+| `notebook_list` | List notebooks and report which one is the caller's own. |
+| `notebook_create` | Create a shared notebook. |
+| `note_write` | Create or replace a note. Omitted fields keep their value. Supports `if_version`, `create_only` and `stale_after`. |
+| `note_read` | Read a note, in parts if it is long, with its links and backlinks. `index` is the table of contents and `log` the change history. |
+| `note_edit` | Replace exact text in a note, or append to it. |
+| `note_list` | List notes by ID prefix, type or tag, or the notes that link to a given note. |
+| `note_search` | Full-text search with ranked hits, snippets and the byte range of each match. |
+| `note_delete` | Delete a note. |
+| `adr_create` | Record a decision as the next numbered ADR, optionally superseding earlier ones. |
+| `adr_update` | Change an ADR's status: proposed, accepted, rejected or deprecated. |
+
+Every tool takes an optional `notebook`; without it the call goes to the caller's own notebook.
+
+## Configuration
+
+| Flag | Environment | Default | Meaning |
+|---|---|---|---|
+| `--data` | `KBNOOK_DATA` | `~/.kbnook` (`/data` in the image) | a directory, or `s3://bucket/prefix` |
+| `--http` | `KBNOOK_HTTP` | stdio (`:8080` in the image) | listen address for Streamable HTTP |
+| `--notebook` | `KBNOOK_NOTEBOOK` | `default` | notebook used when the URL or call names none |
+| `--s3-endpoint` | `AWS_ENDPOINT_URL_S3` | AWS S3 | endpoint of an S3-compatible service |
+| `--s3-region` | `AWS_REGION` | | bucket region |
+| | `KBNOOK_TOKEN` | | require `Authorization: Bearer <token>` on HTTP |
+
+`GET /healthz` answers `ok` without a token.
+
+Notebooks separate data, not users: anyone who can reach the server can name any notebook. Set `KBNOOK_TOKEN` when the port is reachable by anything you do not trust, and run one server per trust boundary.
+
+## What a notebook looks like
+
+```
+~/.kbnook/
+  notebooks/my-agent.json
+  bundles/my-agent/
+    index.md                     table of contents, kept by the server
+    log.md                       change history, newest first
+    projects/kbnook.md
+    adr/0001-use-okf.md
+```
+
+```markdown
+---
+type: Note
+title: Deploy checklist
+description: What to verify before and after a production deploy.
+tags: [deploy, oncall]
+generated: { by: claude-code/2.1, at: 2026-12-20T10:00:00Z }
+---
+
+# Before
+...
+```
+
+Files edited by hand are picked up on the next read or search. Frontmatter keys the server does not use, such as OKF's `sources` and `verified`, are preserved when it rewrites a note.
+
+## Develop
+
+Commands are tasks in `Taskfile.yml` ([Task](https://taskfile.dev)); `task` lists them.
+
+```sh
+task check      # format check, go vet, race tests: the gate
+task test:s3    # the store contract against a throwaway MinIO in Docker
+task verify     # smoke-test the built binary over stdio
+task docker:up KBNOOK_PORT=18080
+```
+
+Without Task, the gate is `gofmt -l cmd internal && go vet ./... && go test -race ./...`.
+
+`AGENTS.md` holds the conventions for working on the code.

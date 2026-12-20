@@ -1,0 +1,382 @@
+package mcpserver
+
+import (
+	"context"
+	"time"
+	"unicode/utf8"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/dimetron/kbnook/internal/notebook"
+)
+
+func (h *handlers) registerNotes(s *mcp.Server) {
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "note_write",
+		Description: "Create a note, or replace an existing one, in a notebook. " +
+			"A note is one markdown page about one topic, stored as an OKF concept document. Write it to make sense out of context: name things in full, and say why as well as what. " +
+			"On an existing note, arguments you omit keep their current value, so you can change the title, tags or status without resending the body. " +
+			"To change part of a long body use note_edit instead. Returns the note's metadata and new version.",
+		Annotations: destructive("Write note", true),
+	}, h.noteWrite)
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "note_read",
+		Description: "Read one note: its metadata, its markdown body, and its place in the notebook's graph. " +
+			"links are the notes it points at (missing=true where the target is not written yet) and backlinks are the notes that point at it; follow them to find related knowledge that a search by words would miss. " +
+			"The IDs \"index\" and \"log\" are special: \"index\" is the notebook's table of contents (every note with its description) and \"log\" is its change history, newest first. " +
+			"Bodies longer than max_bytes are cut; the result then has truncated=true and next_offset to continue from.",
+		Annotations: readOnly("Read note"),
+	}, h.noteRead)
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "note_edit",
+		Description: "Change part of a note's body without resending the rest. " +
+			"With old_text, replaces that exact text with new_text; old_text must occur exactly once unless replace_all is set. " +
+			"With old_text omitted, appends new_text to the end of the body, which suits journals and running logs. " +
+			"Metadata is unchanged; use note_write for title, tags or status.",
+		Annotations: destructive("Edit note", false),
+	}, h.noteEdit)
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "note_list",
+		Description: "List the notes of a notebook, sorted by ID, without their bodies. " +
+			"Filter by ID prefix (a folder such as \"adr/\"), OKF type or tag, or with linked_to list every note that links to a given note, such as everything that refers to a decision. " +
+			"Use it to browse; use note_search when you know words that should occur in the note.",
+		Annotations: readOnly("List notes"),
+	}, h.noteList)
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "note_search",
+		Description: "Full-text search over the notes of one notebook. " +
+			"Call it before answering from assumption whenever earlier work may have recorded something relevant; an empty result means nothing was recorded, not that the thing is false. " +
+			"Matches words and \"quoted phrases\" in titles, descriptions, tags, IDs and bodies, ignoring case; a note matches if any term occurs, and notes matching more terms rank first. " +
+			"The search is lexical, not semantic: try synonyms if the first query misses. " +
+			"Each hit has a snippet and the byte range of the match in the body; call note_read for the full note.",
+		Annotations: readOnly("Search notes"),
+	}, h.noteSearch)
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "note_delete",
+		Description: "Delete a note permanently. The deletion is recorded in the notebook's log, but the content is gone. " +
+			"For knowledge that is merely outdated, prefer note_write with status \"deprecated\", which keeps links and history intact.",
+		Annotations: destructive("Delete note", true),
+	}, h.noteDelete)
+}
+
+type noteWriteInput struct {
+	Notebook    string   `json:"notebook,omitempty" jsonschema:"notebook ID; defaults to your own notebook"`
+	ID          string   `json:"id" jsonschema:"note ID: a lowercase path such as projects/kbnook or people/ada; segments use letters, digits, '-', '_' and '.'"`
+	Body        string   `json:"body,omitempty" jsonschema:"markdown body, at most 1 MiB; required when creating; omit to keep the existing body"`
+	Title       string   `json:"title,omitempty" jsonschema:"display title; defaults to the body's first heading or the ID"`
+	Description string   `json:"description,omitempty" jsonschema:"one sentence summarising the note; shown in the index and in search results"`
+	Type        string   `json:"type,omitempty" jsonschema:"OKF concept type such as Note, Playbook, Reference or Person; defaults to Note"`
+	Tags        []string `json:"tags,omitempty" jsonschema:"short lowercase words for cross-cutting categories; replaces the existing tags"`
+	Status      string   `json:"status,omitempty" jsonschema:"OKF lifecycle: draft, stable (the default) or deprecated"`
+	StaleAfter  string   `json:"stale_after,omitempty" jsonschema:"when the note stops being trustworthy, for facts that expire: a span from now (30d, 12h, 2w), a date, an RFC 3339 time, or never to clear; default is no expiry"`
+	IfVersion   string   `json:"if_version,omitempty" jsonschema:"version from note_read; the write fails if the note changed since, instead of overwriting"`
+	CreateOnly  bool     `json:"create_only,omitempty" jsonschema:"fail if the note already exists instead of replacing it; default false"`
+	Summary     string   `json:"summary,omitempty" jsonschema:"one line for the notebook log saying what changed and why"`
+}
+
+type noteWriteOutput struct {
+	noteInfo
+	Created bool `json:"created" jsonschema:"true if the note was created, false if an existing note was replaced"`
+}
+
+func (h *handlers) noteWrite(ctx context.Context, req *mcp.CallToolRequest, in noteWriteInput) (*mcp.CallToolResult, noteWriteOutput, error) {
+	fail := func(err error) (*mcp.CallToolResult, noteWriteOutput, error) {
+		return nil, noteWriteOutput{}, h.toolError(ctx, "note_write", err)
+	}
+	nb, err := h.notebookOf(ctx, in.Notebook)
+	if err != nil {
+		return fail(err)
+	}
+	id, err := notebook.ParseNoteID(in.ID)
+	if err != nil {
+		return fail(err)
+	}
+	status, err := notebook.ParseStatus(in.Status)
+	if err != nil {
+		return fail(err)
+	}
+	p := notebook.WriteParams{
+		ID:         id,
+		Type:       optional(in.Type),
+		Title:      optional(in.Title),
+		Tags:       in.Tags,
+		Body:       optional(in.Body),
+		IfVersion:  in.IfVersion,
+		CreateOnly: in.CreateOnly,
+		Change:     change(req, in.Summary),
+	}
+	p.Description = optional(in.Description)
+	if status != "" {
+		p.Status = &status
+	}
+	if in.StaleAfter != "" {
+		at, err := notebook.ParseStaleAfter(in.StaleAfter, time.Now())
+		if err != nil {
+			return fail(err)
+		}
+		p.StaleAfter = &at
+	}
+	n, created, err := h.svc.WriteNote(ctx, nb, p)
+	if err != nil {
+		return fail(err)
+	}
+	return nil, noteWriteOutput{noteInfo: infoOf(nb, n), Created: created}, nil
+}
+
+// optional maps an omitted string argument to nil.
+func optional(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+const (
+	defaultReadBytes = 32_000
+	maxReadBytes     = 200_000
+)
+
+type noteReadInput struct {
+	Notebook string `json:"notebook,omitempty" jsonschema:"notebook ID; defaults to your own notebook"`
+	ID       string `json:"id" jsonschema:"note ID from note_list, note_search or a link; or index or log"`
+	Offset   int    `json:"offset,omitempty" jsonschema:"byte offset into the body to start from; use next_offset from a truncated read; default 0"`
+	MaxBytes int    `json:"max_bytes,omitempty" jsonschema:"max bytes of body to return, default 32000, max 200000"`
+}
+
+type noteReadOutput struct {
+	noteInfo
+	Body       string            `json:"body" jsonschema:"markdown body, or the requested part of it"`
+	TotalBytes int               `json:"total_bytes" jsonschema:"size of the whole body in bytes"`
+	Truncated  bool              `json:"truncated" jsonschema:"true if the body continues past what was returned"`
+	NextOffset int               `json:"next_offset,omitempty" jsonschema:"when truncated: pass as offset to read on"`
+	Extra      map[string]string `json:"extra,omitempty" jsonschema:"other OKF frontmatter of the note as raw YAML, e.g. sources, verified, supersedes"`
+
+	Links          []linkInfo `json:"links" jsonschema:"notes this note links to, sorted by ID, at most 50"`
+	LinksTotal     int        `json:"links_total" jsonschema:"number of notes this note links to"`
+	Backlinks      []linkInfo `json:"backlinks" jsonschema:"notes that link to this note, sorted by ID, at most 50; page through all of them with note_list linked_to"`
+	BacklinksTotal int        `json:"backlinks_total" jsonschema:"number of notes that link to this note"`
+}
+
+// linkInfo is the note at the other end of a link.
+type linkInfo struct {
+	ID      string `json:"id" jsonschema:"note ID; pass it to note_read"`
+	Title   string `json:"title,omitempty"`
+	Missing bool   `json:"missing,omitempty" jsonschema:"true if no note with this ID exists yet"`
+}
+
+// maxLinks bounds each list of links in a note_read result.
+const maxLinks = 50
+
+func linkInfos(links []notebook.Link) []linkInfo {
+	out := make([]linkInfo, 0, min(len(links), maxLinks))
+	for _, l := range links[:min(len(links), maxLinks)] {
+		out = append(out, linkInfo{ID: string(l.ID), Title: l.Title, Missing: l.Missing})
+	}
+	return out
+}
+
+func (h *handlers) noteRead(ctx context.Context, _ *mcp.CallToolRequest, in noteReadInput) (*mcp.CallToolResult, noteReadOutput, error) {
+	fail := func(err error) (*mcp.CallToolResult, noteReadOutput, error) {
+		return nil, noteReadOutput{}, h.toolError(ctx, "note_read", err)
+	}
+	nb, err := h.notebookOf(ctx, in.Notebook)
+	if err != nil {
+		return fail(err)
+	}
+	id, err := notebook.ParseNoteID(in.ID)
+	if err != nil {
+		return fail(err)
+	}
+	n, err := h.svc.Note(ctx, nb, id)
+	if err != nil {
+		return fail(err)
+	}
+	if in.Offset < 0 || in.Offset > len(n.Body) {
+		return fail(&notebook.ValidationError{Field: "offset", Reason: "is outside the body; use 0 or a next_offset returned by note_read"})
+	}
+	limit := in.MaxBytes
+	if limit <= 0 {
+		limit = defaultReadBytes
+	}
+	limit = min(limit, maxReadBytes)
+
+	// Cut on rune boundaries so a part is always valid UTF-8.
+	start := in.Offset
+	for start < len(n.Body) && !utf8.RuneStart(n.Body[start]) {
+		start++
+	}
+	end := min(start+limit, len(n.Body))
+	for end < len(n.Body) && !utf8.RuneStart(n.Body[end]) {
+		end--
+	}
+	out := noteReadOutput{
+		noteInfo:   infoOf(nb, n),
+		Body:       n.Body[start:end],
+		TotalBytes: len(n.Body),
+		Extra:      n.Extra(),
+		Links:      []linkInfo{},
+		Backlinks:  []linkInfo{},
+	}
+	if !id.Reserved() { // the index and the log are not part of the graph
+		links, backlinks, err := h.svc.Graph(ctx, nb, n)
+		if err != nil {
+			return fail(err)
+		}
+		out.Links, out.LinksTotal = linkInfos(links), len(links)
+		out.Backlinks, out.BacklinksTotal = linkInfos(backlinks), len(backlinks)
+	}
+	if end < len(n.Body) {
+		out.Truncated, out.NextOffset = true, end
+		out.Body += "\n[truncated: call note_read again with offset=next_offset for the rest]"
+	}
+	return nil, out, nil
+}
+
+type noteEditInput struct {
+	Notebook   string `json:"notebook,omitempty" jsonschema:"notebook ID; defaults to your own notebook"`
+	ID         string `json:"id" jsonschema:"ID of an existing note"`
+	OldText    string `json:"old_text,omitempty" jsonschema:"exact text in the body to replace, including whitespace; omit to append new_text at the end"`
+	NewText    string `json:"new_text,omitempty" jsonschema:"replacement text, or the text to append; omit together with a given old_text to delete that text"`
+	ReplaceAll bool   `json:"replace_all,omitempty" jsonschema:"replace every occurrence of old_text instead of requiring exactly one; default false"`
+	Summary    string `json:"summary,omitempty" jsonschema:"one line for the notebook log saying what changed and why"`
+}
+
+func (h *handlers) noteEdit(ctx context.Context, req *mcp.CallToolRequest, in noteEditInput) (*mcp.CallToolResult, noteInfo, error) {
+	fail := func(err error) (*mcp.CallToolResult, noteInfo, error) {
+		return nil, noteInfo{}, h.toolError(ctx, "note_edit", err)
+	}
+	nb, err := h.notebookOf(ctx, in.Notebook)
+	if err != nil {
+		return fail(err)
+	}
+	id, err := notebook.ParseNoteID(in.ID)
+	if err != nil {
+		return fail(err)
+	}
+	n, err := h.svc.EditNote(ctx, nb, notebook.EditParams{
+		ID: id, Old: in.OldText, New: in.NewText, ReplaceAll: in.ReplaceAll, Change: change(req, in.Summary),
+	})
+	if err != nil {
+		return fail(err)
+	}
+	return nil, infoOf(nb, n), nil
+}
+
+type noteListInput struct {
+	Notebook string `json:"notebook,omitempty" jsonschema:"notebook ID; defaults to your own notebook"`
+	Prefix   string `json:"prefix,omitempty" jsonschema:"only notes whose ID starts with this, e.g. adr/ or projects/"`
+	Type     string `json:"type,omitempty" jsonschema:"only notes of this OKF type, e.g. ADR"`
+	Tag      string `json:"tag,omitempty" jsonschema:"only notes carrying this tag"`
+	LinkedTo string `json:"linked_to,omitempty" jsonschema:"only notes that link to this note ID: its backlinks"`
+	Limit    int    `json:"limit,omitempty" jsonschema:"max notes to return, default 20, max 100"`
+	Cursor   string `json:"cursor,omitempty" jsonschema:"next_cursor from a previous call"`
+}
+
+type noteListOutput struct {
+	Notes      []noteInfo `json:"notes"`
+	NextCursor string     `json:"next_cursor,omitempty" jsonschema:"pass as cursor to get the next page; absent on the last page"`
+}
+
+func (h *handlers) noteList(ctx context.Context, _ *mcp.CallToolRequest, in noteListInput) (*mcp.CallToolResult, noteListOutput, error) {
+	fail := func(err error) (*mcp.CallToolResult, noteListOutput, error) {
+		return nil, noteListOutput{}, h.toolError(ctx, "note_list", err)
+	}
+	nb, err := h.notebookOf(ctx, in.Notebook)
+	if err != nil {
+		return fail(err)
+	}
+	p := notebook.ListParams{
+		Prefix: in.Prefix, Type: in.Type, Tag: in.Tag, Page: notebook.Page{Limit: in.Limit, Cursor: in.Cursor},
+	}
+	if in.LinkedTo != "" {
+		if p.LinkedTo, err = notebook.ParseNoteID(in.LinkedTo); err != nil {
+			return fail(&notebook.ValidationError{Field: "linked_to", Reason: "is not a valid note ID; pass an ID from note_list or note_search"})
+		}
+	}
+	notes, next, err := h.svc.ListNotes(ctx, nb, p)
+	if err != nil {
+		return fail(err)
+	}
+	out := noteListOutput{Notes: make([]noteInfo, len(notes)), NextCursor: next}
+	for i, n := range notes {
+		out.Notes[i] = infoOf(nb, n)
+	}
+	return nil, out, nil
+}
+
+type noteSearchInput struct {
+	Notebook string `json:"notebook,omitempty" jsonschema:"notebook ID to search; defaults to your own notebook"`
+	Query    string `json:"query" jsonschema:"words and quoted phrases to look for, e.g. deploy \"rollback plan\""`
+	Type     string `json:"type,omitempty" jsonschema:"only notes of this OKF type, e.g. ADR"`
+	Tag      string `json:"tag,omitempty" jsonschema:"only notes carrying this tag"`
+	Limit    int    `json:"limit,omitempty" jsonschema:"max hits to return, default 20, max 100"`
+	Cursor   string `json:"cursor,omitempty" jsonschema:"next_cursor from a previous call"`
+}
+
+type noteHit struct {
+	noteInfo
+	Score   int    `json:"score" jsonschema:"relevance; higher is better, comparable only within one query"`
+	Snippet string `json:"snippet" jsonschema:"body text around the first match"`
+	Start   int    `json:"start" jsonschema:"byte offset in the body where the match begins; pass as offset to note_read"`
+	End     int    `json:"end" jsonschema:"byte offset in the body where the match ends; 0 with start 0 means only metadata matched"`
+}
+
+type noteSearchOutput struct {
+	Hits       []noteHit `json:"hits"`
+	NextCursor string    `json:"next_cursor,omitempty" jsonschema:"pass as cursor to get the next page; absent on the last page"`
+}
+
+func (h *handlers) noteSearch(ctx context.Context, _ *mcp.CallToolRequest, in noteSearchInput) (*mcp.CallToolResult, noteSearchOutput, error) {
+	fail := func(err error) (*mcp.CallToolResult, noteSearchOutput, error) {
+		return nil, noteSearchOutput{}, h.toolError(ctx, "note_search", err)
+	}
+	nb, err := h.notebookOf(ctx, in.Notebook)
+	if err != nil {
+		return fail(err)
+	}
+	hits, next, err := h.svc.Search(ctx, nb, notebook.SearchParams{
+		Query: in.Query, Type: in.Type, Tag: in.Tag, Page: notebook.Page{Limit: in.Limit, Cursor: in.Cursor},
+	})
+	if err != nil {
+		return fail(err)
+	}
+	out := noteSearchOutput{Hits: make([]noteHit, len(hits)), NextCursor: next}
+	for i, hit := range hits {
+		out.Hits[i] = noteHit{noteInfo: infoOf(nb, hit.Note), Score: hit.Score, Snippet: hit.Snippet, Start: hit.Start, End: hit.End}
+	}
+	return nil, out, nil
+}
+
+type noteDeleteInput struct {
+	Notebook string `json:"notebook,omitempty" jsonschema:"notebook ID; defaults to your own notebook"`
+	ID       string `json:"id" jsonschema:"ID of the note to delete"`
+	Summary  string `json:"summary,omitempty" jsonschema:"one line for the notebook log saying why it was deleted"`
+}
+
+type noteDeleteOutput struct {
+	Notebook string `json:"notebook"`
+	Deleted  string `json:"deleted" jsonschema:"ID of the deleted note"`
+}
+
+func (h *handlers) noteDelete(ctx context.Context, req *mcp.CallToolRequest, in noteDeleteInput) (*mcp.CallToolResult, noteDeleteOutput, error) {
+	fail := func(err error) (*mcp.CallToolResult, noteDeleteOutput, error) {
+		return nil, noteDeleteOutput{}, h.toolError(ctx, "note_delete", err)
+	}
+	nb, err := h.notebookOf(ctx, in.Notebook)
+	if err != nil {
+		return fail(err)
+	}
+	id, err := notebook.ParseNoteID(in.ID)
+	if err != nil {
+		return fail(err)
+	}
+	if err := h.svc.DeleteNote(ctx, nb, id, change(req, in.Summary)); err != nil {
+		return fail(err)
+	}
+	return nil, noteDeleteOutput{Notebook: string(nb), Deleted: string(id)}, nil
+}
