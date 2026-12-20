@@ -1,0 +1,77 @@
+# kbnook with the notebooks in S3, in place of kbnook.yaml: no volume, so the
+# notes do not depend on a node or on the pod.
+#
+#   kubectl create namespace kbnook
+#   TOKEN="$(openssl rand -hex 32)"
+#   kubectl -n kbnook create secret generic kbnook-token --from-literal=token="$TOKEN"
+#   kubectl -n kagent create secret generic kbnook-token --from-literal=authorization="Bearer $TOKEN"
+#   kubectl -n kbnook create secret generic kbnook-s3 \
+#     --from-literal=access-key="<access key>" --from-literal=secret-key="<secret key>"
+#   kubectl apply -f kbnook-s3.yaml
+#
+# The bucket must exist, and the S3 service must support conditional writes
+# (If-Match / If-None-Match on PUT): AWS S3, MinIO and RustFS do.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kbnook
+  namespace: kbnook
+spec:
+  # One replica. The notes would be safe with more (every write is a conditional
+  # PUT), but an MCP session lives in the pod that opened it: behind a Service
+  # with two pods, calls reach the other pod and the client loses its tools.
+  replicas: 1
+  selector:
+    matchLabels: { app: kbnook }
+  template:
+    metadata:
+      labels: { app: kbnook }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+      containers:
+        - name: kbnook
+          # Pin a release; the tag has no "v".
+          image: ghcr.io/dimetron/kbnook:0.0.3
+          env:
+            - { name: KBNOOK_HTTP, value: ":8080" }
+            # s3://<bucket>/<prefix>: every notebook is a folder under the prefix.
+            - { name: KBNOOK_DATA, value: "s3://kbnook/notebooks" }
+            - { name: KBNOOK_NOTEBOOK, value: agents }
+            - name: KBNOOK_TOKEN
+              valueFrom: { secretKeyRef: { name: kbnook-token, key: token } }
+            # An S3-compatible service in the cluster. For AWS S3 remove this
+            # variable and set AWS_REGION to the bucket's region.
+            - { name: AWS_ENDPOINT_URL_S3, value: "http://minio.kbnook.svc.cluster.local:9000" }
+            - { name: AWS_REGION, value: us-east-1 }
+            # On AWS with a role for the ServiceAccount (IRSA, Pod Identity),
+            # remove these two and the Secret kbnook-s3.
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom: { secretKeyRef: { name: kbnook-s3, key: access-key } }
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom: { secretKeyRef: { name: kbnook-s3, key: secret-key } }
+          ports:
+            - { name: http, containerPort: 8080 }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 256Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kbnook
+  namespace: kbnook
+spec:
+  selector: { app: kbnook }
+  ports:
+    - { name: http, port: 8080, targetPort: http }
