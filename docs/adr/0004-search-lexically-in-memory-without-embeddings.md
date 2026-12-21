@@ -4,7 +4,7 @@ title: Search lexically in memory without embeddings
 description: "`note_search` is lexical."
 tags: [adr]
 status: stable
-generated: { by: claude-code/fable-5.2, at: 2026-12-20T18:28:22Z }
+generated: { by: claude-code/fable-5.2, at: 2026-12-20T22:57:27Z }
 adr_status: accepted
 ---
 
@@ -26,3 +26,5 @@ Each hit carries a snippet and the byte range of the match in the body, which `n
 - Recall depends on shared vocabulary. Descriptions and tags written at `note_write` time are what make notes findable, and the tool descriptions ask for them.
 - Cost is linear in the size of a notebook per query. That is acceptable at the scale of ADR 3 and is the second limit to revisit.
 - Semantic search can be added later behind the same tool without changing its arguments.
+
+**Later change (2026-12-20).** The matching and ranking rules above were replaced by BM25F over whole, folded words, with a rule that a note must contain most of the query's terms: [ADR 9](/adr/0009-close-five-gaps-found-by-comparing-kbnook-with-kbdb.md), item 4. The rest of this decision stands.

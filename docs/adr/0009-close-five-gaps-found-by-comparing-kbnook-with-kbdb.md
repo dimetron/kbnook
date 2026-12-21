@@ -3,9 +3,9 @@ type: ADR
 title: Close five gaps found by comparing kbnook with kbdb
 description: "We close five of these gaps, in this order, adding no MCP tool and no dependency."
 tags: [adr]
-status: draft
-generated: { by: claude-code/fable-5.2, at: 2026-12-20T21:16:36Z }
-adr_status: proposed
+status: stable
+generated: { by: claude-code/fable-5.2, at: 2026-12-20T23:10:39Z }
+adr_status: accepted
 ---
 
 # Context
@@ -41,25 +41,35 @@ We close five of these gaps, in this order, adding no MCP tool and no dependency
 
 3. **A notebook check, as a command only.** `kbnook notebook check` reports frontmatter that does not parse, links to missing notes, ADR numbers that are duplicated or skipped, supersession links that point one way only, stale notes, and an index that does not match the notes; `--fix` regenerates the index. It is not an MCP tool: it is maintenance for an operator or CI, and it is also how a directory of markdown copied into a bundle gets indexed.
 
-4. **BM25F ranking.** `note_search` keeps its arguments and its any-term matching, and ranks with BM25F over the same fields (title, tags, ID, description, body): rare terms count for more than common ones and long notes stop winning on length. Plural and common English suffixes are folded so "retry" finds "retries". The statistics are computed from the notes already loaded in memory, so there is still no index file. This replaces the ranking rule in ADR 4 and nothing else in it. Hits also carry `matched_terms`, so the caller sees a partial match as one.
+4. **BM25F ranking.** *Built; amended on 2026-12-20 after reading how two other tools rank: X-Ray memory (trigram keyword channel, coverage gate, exact-title channel) and canopy (field-weighted BM25 computed per query, identifier splitting, graph-based boosts).* `note_search` keeps its arguments and ranks with BM25F over the same fields (title, tags, ID, description, body): rare terms count for more than common ones and long notes stop winning on length. The statistics are computed from the notes already loaded in memory, so there is still no index file. This replaces the matching and ranking rules in ADR 4 and nothing else in it.
+   - **Whole words, folded.** A term matches a whole word, not text inside a word. Plural and common English endings are folded so "retry" finds "retries" and "deployed" finds "deploying".
+   - **Identifiers by their parts.** Words are also split at the capital letters inside them and at `_` and `-`, so `writeIndex` and `note_search` are found by "index" and "search", and `RustFS` by "rustfs".
+   - **Most of the terms.** A note must contain every term of a one- or two-term query and two thirds of a longer one. When no note does, the notes containing any term are returned, so a search is never empty while something matches. This ends any-term matching.
+   - **A score from 0 to 1.** `score` is the share of the best possible score for the query; a note whose title is the query scores 1 and comes first.
+   - **Backlinks.** A note that others link to gets up to a tenth more, growing with the logarithm of its backlinks.
+   - **`matched_terms`** on every hit, so the caller sees a partial match as one.
+   - **A fixed ranking test** (`TestSearchRanking`): queries with the note that must come first. A change to ranking is judged by it.
 
-5. **Search across notebooks and a duplicate hint.** `note_search` accepts `notebooks`, a list searched in one call with each hit naming its notebook as it already does; this ends the omission of cross-notebook search in ADR 5. When `note_write` creates a note, its result lists up to three existing notes that rank highest for the new title and description, as `similar`, so the agent can merge instead of adding a duplicate. The hint is lexical and never blocks the write.
+   Left for later, to add only if that test or real use shows the need: typo-tolerant matching by trigrams, and pulling in notes linked from the best hits (personalised PageRank).
+
+
+5. **Search across notebooks and a duplicate hint.** *Built on 2026-12-21.* `note_search` accepts `notebooks`, a list of at most eight searched in one call, instead of `notebook`, with each hit naming its notebook as it already does; this ends the omission of cross-notebook search in ADR 5. Each notebook is ranked on its own, so a term is rare or common by that notebook's notes, and the hits are merged by score, which item 4 made comparable. When `note_write` creates a note, its result lists up to three existing notes as `similar`: those holding at least half of the words of the new title and description, best first, so the agent can merge instead of adding a duplicate. The hint is lexical, never blocks the write, and is left out if looking for it fails. The command line has both: `note search --notebooks a,b` and a `similar:` line after `note write`.
 
 Not taken:
 
 - **Vector or hybrid search, reranking, contradiction reports and consolidation proposals.** All need embeddings; ADR 4 stands. Revisit together if BM25F proves insufficient on real notebooks.
 - **Typed edges and a "similar" neighbourhood.** ADR 7 stands.
 - **Auto-capture through sampling.** Claude Code does not offer the capability, by kbdb's own measurement, so it would be inert for our main client.
-- **Evaluation harness, query log and gaps report.** Worth having once there are notebooks with real use to measure; nothing to measure yet.
+- **Evaluation harness, query log and gaps report.** Worth having once there are notebooks with real use to measure. Item 4 has only a fixed ranking test over a notebook made for it.
 - **Export, import and bulk learning.** A notebook is already a directory of diffable files or an S3 prefix: `git`, `cp` and `aws s3 sync` move it, and item 3 indexes what was copied in.
 - **Stored skills and agents, MCP prompts and resources, a daemon.** Outside what a notebook is.
 
 # Consequences
 
-- Items 1 and 3 change no stored data and no tool schema. Item 4 changes the order of search results and the meaning of `score`; item 5 adds an optional argument and an output field; item 2 adds one optional argument and one output field to `note_read`. All are compatible for existing clients.
+- Items 1 and 3 change no stored data and no tool schema. Item 4 changes which notes a query returns, their order, and `score` from an integer to a number between 0 and 1, and adds `matched_terms`; item 5 adds an optional argument and an output field; item 2 adds one optional argument and one output field to `note_read`. All are compatible for existing clients.
 - Item 2 roughly doubles the writes of every change (one extra blob put, plus deletes when trimming to 20) and makes storage grow with edits, bounded per note. `store.FS` must list `history/` separately from `bundles/`, which the key layout already allows.
 - History is not an audit trail: it is trimmed, and anyone who can write the store can remove it. On S3, bucket versioning remains the stronger guarantee.
-- Item 4 makes ranking depend on the whole notebook, so adding notes can reorder old results. Suffix folding is English-only and will occasionally conflate unrelated words.
+- Item 4 makes ranking depend on the whole notebook, so adding notes can reorder old results. Suffix folding is English-only and will occasionally conflate unrelated words. A term no longer matches inside a word: "kube" does not find "kubernetes", which the old rule did. A long query can leave out a note that holds only its one rare term, because two thirds of the terms are required while any note has them.
 - Item 5 multiplies the cost of a search by the number of notebooks named; the list is capped at eight.
 - The command line gains two commands (`note history`, `notebook check`) that have no tool counterpart. ADR 8 requires a command for every tool, not the reverse.
 - Each item is accepted by building it: this record moves to accepted when the first one ships, and an item that is dropped is struck here with the reason.

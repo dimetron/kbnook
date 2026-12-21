@@ -2,6 +2,8 @@ package mcpserver_test
 
 import (
 	"encoding/json"
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -145,6 +147,18 @@ func TestNoteLifecycleOverMCP(t *testing.T) {
 	if len(hits) != 1 || hits[0].(map[string]any)["id"] != "projects/kbnook" {
 		t.Errorf("note_search hits = %v, want projects/kbnook", hits)
 	}
+	if hit := hits[0].(map[string]any); fmt.Sprint(hit["matched_terms"]) != "[knowledge]" || hit["score"].(float64) <= 0 || hit["score"].(float64) > 1 {
+		t.Errorf("hit = %v; want matched_terms [knowledge] and a score between 0 and 1", hit)
+	}
+
+	again := call(t, cs, "note_write", args{"id": "notes/kbnook", "title": "KBnoOK", "body": "The same thing, written twice.\n"})
+	if similar, _ := again["similar"].([]any); len(similar) != 1 || similar[0].(map[string]any)["id"] != "projects/kbnook" {
+		t.Errorf("similar = %v; want projects/kbnook, which has the same title", again["similar"])
+	}
+	if replaced := call(t, cs, "note_write", args{"id": "notes/kbnook", "body": "Changed.\n"}); replaced["similar"] != nil {
+		t.Errorf("similar on a replaced note = %v; want it only on creation", replaced["similar"])
+	}
+	call(t, cs, "note_delete", args{"id": "notes/kbnook"})
 	if notes := call(t, cs, "note_list", args{"prefix": "projects/"})["notes"].([]any); len(notes) != 1 {
 		t.Errorf("note_list = %v, want one note", notes)
 	}
@@ -176,6 +190,19 @@ func TestEachAgentGetsItsOwnNotebook(t *testing.T) {
 		t.Errorf("agent-b's default search found agent-a's note: %v", hits)
 	}
 
+	t.Run("one search covers several notebooks", func(t *testing.T) {
+		hits := call(t, b, "note_search", args{"query": "likes", "notebooks": []string{"agent-a", "agent-b"}})["hits"].([]any)
+		var got []string
+		for _, h := range hits {
+			got = append(got, fmt.Sprint(h.(map[string]any)["notebook"], ":", h.(map[string]any)["id"]))
+		}
+		if !slices.Equal(got, []string{"agent-a:prefs", "agent-b:prefs"}) {
+			t.Errorf("hits = %v; want prefs from both notebooks, each naming its own", got)
+		}
+		if msg := callErr(t, b, "note_search", args{"query": "likes", "notebook": "agent-a", "notebooks": []string{"agent-b"}}); !strings.Contains(msg, "one of them") {
+			t.Errorf("notebook together with notebooks: %q; want to be told to pass one", msg)
+		}
+	})
 	t.Run("another notebook is reachable only by naming it", func(t *testing.T) {
 		if got := call(t, b, "note_read", args{"notebook": "agent-a", "id": "prefs"})["body"]; got != "likes tabs\n" {
 			t.Errorf("explicit read of agent-a = %q", got)

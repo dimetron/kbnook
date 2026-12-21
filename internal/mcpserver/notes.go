@@ -16,7 +16,7 @@ func (h *handlers) registerNotes(s *mcp.Server) {
 		Description: "Create a note, or replace an existing one, in a notebook. " +
 			"A note is one markdown page about one topic, stored as an OKF concept document. Write it to make sense out of context: name things in full, and say why as well as what. " +
 			"On an existing note, arguments you omit keep their current value, so you can change the title, tags or status without resending the body. " +
-			"To change part of a long body use note_edit instead. Returns the note's metadata and new version.",
+			"To change part of a long body use note_edit instead. Returns the note's metadata and new version; when it creates a note it also returns similar, existing notes that may already record the same thing.",
 		Annotations: destructive("Write note", true),
 	}, h.noteWrite)
 
@@ -48,10 +48,11 @@ func (h *handlers) registerNotes(s *mcp.Server) {
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "note_search",
-		Description: "Full-text search over the notes of one notebook. " +
+		Description: "Full-text search over the notes of one notebook, or of several named in notebooks. " +
 			"Call it before answering from assumption whenever earlier work may have recorded something relevant; an empty result means nothing was recorded, not that the thing is false. " +
-			"Matches words and \"quoted phrases\" in titles, descriptions, tags, IDs and bodies, ignoring case; a note matches if any term occurs, and notes matching more terms rank first. " +
-			"The search is lexical, not semantic: try synonyms if the first query misses. " +
+			"Matches whole words and \"quoted phrases\" in titles, descriptions, tags, IDs and bodies, ignoring case and common English endings (retry finds retries); an identifier is also found by its parts (index finds writeIndex). " +
+			"Hits are ranked so that rare words and matches in the title count most. A note must contain most of the query's terms; if none does, notes containing any term are returned, and matched_terms shows which. " +
+			"The search is lexical, not semantic: it does not look inside words (kube does not find kubernetes), so try synonyms or the full word if the first query misses. " +
 			"Each hit has a snippet and the byte range of the match in the body; call note_read for the full note.",
 		Annotations: readOnly("Search notes"),
 	}, h.noteSearch)
@@ -81,7 +82,14 @@ type noteWriteInput struct {
 
 type noteWriteOutput struct {
 	noteInfo
-	Created bool `json:"created" jsonschema:"true if the note was created, false if an existing note was replaced"`
+	Created bool          `json:"created" jsonschema:"true if the note was created, false if an existing note was replaced"`
+	Similar []similarNote `json:"similar,omitempty" jsonschema:"on creation only: up to three existing notes whose words overlap this note's title and description. Read them; if one already records this, merge into it with note_edit and delete the new note instead of keeping a duplicate"`
+}
+
+type similarNote struct {
+	ID    string  `json:"id"`
+	Title string  `json:"title"`
+	Score float64 `json:"score" jsonschema:"overlap from 0 to 1"`
 }
 
 func (h *handlers) noteWrite(ctx context.Context, req *mcp.CallToolRequest, in noteWriteInput) (*mcp.CallToolResult, noteWriteOutput, error) {
@@ -125,7 +133,19 @@ func (h *handlers) noteWrite(ctx context.Context, req *mcp.CallToolRequest, in n
 	if err != nil {
 		return fail(err)
 	}
-	return nil, noteWriteOutput{noteInfo: infoOf(nb, n), Created: created}, nil
+	out := noteWriteOutput{noteInfo: infoOf(nb, n), Created: created}
+	if created {
+		// The note is saved; a failure to look for its neighbours must not
+		// turn that into an error, so the hint is left out instead.
+		similar, err := h.svc.Similar(ctx, nb, n)
+		if err != nil {
+			h.log.WarnContext(ctx, "looking for similar notes", "notebook", nb, "note", n.ID, "err", err)
+		}
+		for _, hit := range similar {
+			out.Similar = append(out.Similar, similarNote{ID: string(hit.Note.ID), Title: hit.Note.Title, Score: hit.Score})
+		}
+	}
+	return nil, out, nil
 }
 
 // optional maps an omitted string argument to nil.
@@ -310,20 +330,22 @@ func (h *handlers) noteList(ctx context.Context, _ *mcp.CallToolRequest, in note
 }
 
 type noteSearchInput struct {
-	Notebook string `json:"notebook,omitempty" jsonschema:"notebook ID to search; defaults to your own notebook"`
-	Query    string `json:"query" jsonschema:"words and quoted phrases to look for, e.g. deploy \"rollback plan\""`
-	Type     string `json:"type,omitempty" jsonschema:"only notes of this OKF type, e.g. ADR"`
-	Tag      string `json:"tag,omitempty" jsonschema:"only notes carrying this tag"`
-	Limit    int    `json:"limit,omitempty" jsonschema:"max hits to return, default 20, max 100"`
-	Cursor   string `json:"cursor,omitempty" jsonschema:"next_cursor from a previous call"`
+	Notebook  string   `json:"notebook,omitempty" jsonschema:"notebook ID to search; defaults to your own notebook"`
+	Notebooks []string `json:"notebooks,omitempty" jsonschema:"search several notebooks in one call, at most eight, instead of notebook; each hit names its notebook. For example your own and a shared one"`
+	Query     string   `json:"query" jsonschema:"words and quoted phrases to look for, e.g. deploy \"rollback plan\""`
+	Type      string   `json:"type,omitempty" jsonschema:"only notes of this OKF type, e.g. ADR"`
+	Tag       string   `json:"tag,omitempty" jsonschema:"only notes carrying this tag"`
+	Limit     int      `json:"limit,omitempty" jsonschema:"max hits to return, default 20, max 100"`
+	Cursor    string   `json:"cursor,omitempty" jsonschema:"next_cursor from a previous call"`
 }
 
 type noteHit struct {
 	noteInfo
-	Score   int    `json:"score" jsonschema:"relevance; higher is better, comparable only within one query"`
-	Snippet string `json:"snippet" jsonschema:"body text around the first match"`
-	Start   int    `json:"start" jsonschema:"byte offset in the body where the match begins; pass as offset to note_read"`
-	End     int    `json:"end" jsonschema:"byte offset in the body where the match ends; 0 with start 0 means only metadata matched"`
+	Score        float64  `json:"score" jsonschema:"relevance from 0 to 1: how much of the query the note covers, rare terms counting most; 1 is a note whose title is the query"`
+	MatchedTerms []string `json:"matched_terms" jsonschema:"the query terms found in this note; fewer than you asked for means a partial match"`
+	Snippet      string   `json:"snippet" jsonschema:"body text around the first match"`
+	Start        int      `json:"start" jsonschema:"byte offset in the body where the match begins; pass as offset to note_read"`
+	End          int      `json:"end" jsonschema:"byte offset in the body where the match ends; 0 with start 0 means only metadata matched"`
 }
 
 type noteSearchOutput struct {
@@ -335,11 +357,22 @@ func (h *handlers) noteSearch(ctx context.Context, _ *mcp.CallToolRequest, in no
 	fail := func(err error) (*mcp.CallToolResult, noteSearchOutput, error) {
 		return nil, noteSearchOutput{}, h.toolError(ctx, "note_search", err)
 	}
-	nb, err := h.notebookOf(ctx, in.Notebook)
-	if err != nil {
-		return fail(err)
+	if in.Notebook != "" && len(in.Notebooks) > 0 {
+		return fail(&notebook.ValidationError{Field: "notebooks", Reason: "is given together with notebook; pass one of them"})
 	}
-	hits, next, err := h.svc.Search(ctx, nb, notebook.SearchParams{
+	names := in.Notebooks
+	if len(names) == 0 {
+		names = []string{in.Notebook}
+	}
+	nbs := make([]notebook.NotebookID, len(names))
+	for i, name := range names {
+		nb, err := h.notebookOf(ctx, name)
+		if err != nil {
+			return fail(err)
+		}
+		nbs[i] = nb
+	}
+	hits, next, err := h.svc.SearchNotebooks(ctx, nbs, notebook.SearchParams{
 		Query: in.Query, Type: in.Type, Tag: in.Tag, Page: notebook.Page{Limit: in.Limit, Cursor: in.Cursor},
 	})
 	if err != nil {
@@ -347,7 +380,7 @@ func (h *handlers) noteSearch(ctx context.Context, _ *mcp.CallToolRequest, in no
 	}
 	out := noteSearchOutput{Hits: make([]noteHit, len(hits)), NextCursor: next}
 	for i, hit := range hits {
-		out.Hits[i] = noteHit{noteInfo: infoOf(nb, hit.Note), Score: hit.Score, Snippet: hit.Snippet, Start: hit.Start, End: hit.End}
+		out.Hits[i] = noteHit{noteInfo: infoOf(hit.Notebook, hit.Note), Score: hit.Score, MatchedTerms: hit.MatchedTerms, Snippet: hit.Snippet, Start: hit.Start, End: hit.End}
 	}
 	return nil, out, nil
 }

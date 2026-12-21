@@ -4,7 +4,7 @@ title: Keep the MCP surface to ten tools
 description: "The server exposes ten tools, named `noun_verb`:"
 tags: [adr]
 status: stable
-generated: { by: claude-code/fable-5.2, at: 2026-12-20T18:28:22Z }
+generated: { by: claude-code/fable-5.2, at: 2026-12-20T23:10:39Z }
 adr_status: accepted
 ---
 
@@ -32,3 +32,5 @@ Deliberately left out, to add only when a real need shows up: rename or move (wr
 - Moving a note breaks links to it, since there is no rename.
 - `AGENTS.md` describes Sources and Citations as part of the domain. They are not implemented; OKF's `sources` frontmatter is preserved on notes, and a search hit's byte range is the only citation the server produces today.
 - Adding a tool later is compatible; removing one is not, which is the reason to start small.
+
+**Later change (2026-12-21).** Cross-notebook search is no longer left out: `note_search` takes `notebooks`, and `note_write` returns `similar` when it creates a note ([ADR 9](/adr/0009-close-five-gaps-found-by-comparing-kbnook-with-kbdb.md), item 5). The surface is still ten tools.

@@ -3,121 +3,423 @@ package notebook
 import (
 	"cmp"
 	"context"
+	"math"
 	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
 // Hit is one search result: a note and the passage of its body that matched.
 type Hit struct {
-	Note  Note
-	Score int
+	Notebook NotebookID
+	Note     Note
+	// Score is between 0 and 1: how much of the query the note covers,
+	// weighted by how rare each term is in the notebook. 1 is a note whose
+	// title is the query.
+	Score float64
+	// MatchedTerms are the query terms found in the note, as typed. Fewer
+	// than the query has means a partial match.
+	MatchedTerms []string
 	// Snippet is body text around the first match, and Start and End are
 	// the byte range of that match in Note.Body: a citation the caller can
 	// pass to a ranged read. A hit that matched only metadata has an empty
 	// range and a snippet taken from the start of the body.
 	Snippet    string
 	Start, End int
+
+	exactTitle bool
 }
 
 // SearchParams is a full-text query over one notebook.
 type SearchParams struct {
-	// Query is words and "quoted phrases". Matching ignores case and finds
-	// a term anywhere inside a word. A note matches if any term occurs;
-	// notes matching more terms rank first.
+	// Query is words and "quoted phrases". Matching is by whole word,
+	// ignoring case and common English endings; an identifier also matches
+	// by its parts (writeIndex, note_search). A note must contain most of
+	// the terms; when no note does, notes containing any of them are
+	// returned instead.
 	Query string
 	Type  string // only notes of this OKF type
 	Tag   string // only notes carrying this tag
 	Page
 }
 
-// Search ranks the notes of a notebook against a query and returns one page
-// of hits and the cursor of the next page.
+// MaxSearchNotebooks is how many notebooks one search may cover.
+const MaxSearchNotebooks = 8
+
+// Search ranks the notes of a notebook against a query with BM25F and
+// returns one page of hits and the cursor of the next page.
 func (s *Service) Search(ctx context.Context, nb NotebookID, p SearchParams) ([]Hit, string, error) {
+	return s.SearchNotebooks(ctx, []NotebookID{nb}, p)
+}
+
+// SearchNotebooks is Search over several notebooks in one call. Each
+// notebook is ranked on its own, so a term is rare or common by that
+// notebook's notes, and the hits are merged by score, which is between 0
+// and 1 in every notebook. Each hit names its notebook.
+func (s *Service) SearchNotebooks(ctx context.Context, nbs []NotebookID, p SearchParams) ([]Hit, string, error) {
 	terms := queryTerms(p.Query)
 	if len(terms) == 0 {
 		return nil, "", invalid("query", "has no words to search for")
 	}
-	notes, err := s.load(ctx, nb)
-	if err != nil {
-		return nil, "", err
+	nbs = slices.Compact(slices.Sorted(slices.Values(nbs)))
+	if len(nbs) == 0 || len(nbs) > MaxSearchNotebooks {
+		return nil, "", invalid("notebooks", "names %d notebooks; name between 1 and %d", len(nbs), MaxSearchNotebooks)
 	}
-	tag := strings.ToLower(p.Tag)
-	var hits []Hit
-	for _, n := range notes {
-		if !matches(n, p.Type, tag) {
-			continue
+	var (
+		tag      = strings.ToLower(p.Tag)
+		titleKey = exactTitleKey(p.Query)
+		hits     []Hit
+	)
+	for _, nb := range nbs {
+		notes, err := s.load(ctx, nb)
+		if err != nil {
+			return nil, "", err
 		}
-		if h, ok := score(n, terms); ok {
-			hits = append(hits, h)
+		found := rank(notes, terms, titleKey)
+		found = slices.DeleteFunc(found, func(h Hit) bool { return !matches(h.Note, p.Type, tag) })
+		for i := range found {
+			found[i].Notebook = nb
 		}
+		hits = append(hits, found...)
 	}
+	hits = enoughTerms(hits, len(terms))
 	slices.SortStableFunc(hits, func(a, b Hit) int {
-		return cmp.Or(cmp.Compare(b.Score, a.Score), cmp.Compare(a.Note.ID, b.Note.ID))
+		return cmp.Or(boolRank(b.exactTitle)-boolRank(a.exactTitle), cmp.Compare(b.Score, a.Score),
+			cmp.Compare(a.Notebook, b.Notebook), cmp.Compare(a.Note.ID, b.Note.ID))
 	})
 	return paginate(hits, p.Page)
 }
 
-// queryTerms splits a query into lowercase terms, keeping quoted phrases whole.
-func queryTerms(q string) []string {
-	var terms []string
-	for i, part := range strings.Split(strings.ToLower(q), `"`) {
+// MaxSimilar is how many notes Similar returns.
+const MaxSimilar = 3
+
+// Similar returns the notes of the notebook that most resemble n by the
+// words of its title and description: those holding at least half of them,
+// best first. It is a hint that n may repeat what is already recorded; it
+// is lexical, so it misses the same fact told in other words.
+func (s *Service) Similar(ctx context.Context, nb NotebookID, n Note) ([]Hit, error) {
+	terms := queryTerms(strings.ReplaceAll(n.Title+" "+n.Description, `"`, " "))
+	if len(terms) == 0 {
+		return nil, nil
+	}
+	notes, err := s.load(ctx, nb)
+	if err != nil {
+		return nil, err
+	}
+	hits := rank(notes, terms, "")
+	hits = slices.DeleteFunc(hits, func(h Hit) bool {
+		return h.Note.ID == n.ID || 2*len(h.MatchedTerms) < len(terms)
+	})
+	slices.SortStableFunc(hits, func(a, b Hit) int {
+		return cmp.Or(cmp.Compare(b.Score, a.Score), cmp.Compare(a.Note.ID, b.Note.ID))
+	})
+	for i := range hits {
+		hits[i].Notebook = nb
+	}
+	return hits[:min(len(hits), MaxSimilar)], nil
+}
+
+func boolRank(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// enoughTerms keeps the hits that match enough of the query: every term of
+// a short query, two thirds of a longer one, whose incidental words ("how",
+// "supposed") the right note need not contain. When no hit clears that bar
+// the partial matches are all there is, and they are returned as they are.
+func enoughTerms(hits []Hit, terms int) []Hit {
+	need := terms
+	if terms > 2 {
+		need = (2*terms + 2) / 3
+	}
+	enough := func(h Hit) bool { return len(h.MatchedTerms) >= need }
+	if !slices.ContainsFunc(hits, enough) {
+		return hits
+	}
+	return slices.DeleteFunc(hits, func(h Hit) bool { return !enough(h) })
+}
+
+// BM25F parameters. A field's weight multiplies the occurrences found in it:
+// where a term occurs says more than how often.
+const (
+	bm25K1 = 1.2
+	bm25B  = 0.75
+
+	// A note that others link to is more likely the one wanted. The boost
+	// grows with the logarithm of its backlinks up to this share of the score.
+	backlinkBoost     = 0.10
+	backlinksFullMass = 15
+)
+
+const (
+	fieldTitle = iota
+	fieldTags
+	fieldID
+	fieldDesc
+	fieldBody
+	fieldCount
+)
+
+var fieldWeights = [fieldCount]float64{fieldTitle: 4, fieldTags: 3, fieldID: 2, fieldDesc: 2, fieldBody: 1}
+
+// rank scores every note against the terms and returns those that contain at
+// least one. The statistics BM25 needs (how many notes hold a term, how long
+// notes are) are computed here from the notes themselves: there is no index.
+func rank(notes []Note, terms []term, titleKey string) []Hit {
+	type doc struct {
+		tf     []float64 // weighted occurrences of each term
+		length float64
+		first  [2]int // byte range of the earliest body match
+		exact  bool
+	}
+	var (
+		docs      = make([]doc, len(notes))
+		df        = make([]float64, len(terms))
+		backlinks = make(map[NoteID]int)
+		totalLen  float64
+	)
+	for i, n := range notes {
+		for _, to := range n.links {
+			backlinks[to]++
+		}
+		fields := [fieldCount][]token{
+			fieldTitle: tokenize(n.Title),
+			fieldTags:  tokenize(strings.Join(n.Tags, " ")),
+			fieldID:    tokenize(string(n.ID)),
+			fieldDesc:  tokenize(n.Description),
+			fieldBody:  tokenize(n.Body),
+		}
+		d := doc{tf: make([]float64, len(terms)), first: [2]int{-1, -1}, exact: titleKey != "" && tokenKey(fields[fieldTitle]) == titleKey}
+		for f, toks := range fields {
+			d.length += float64(len(toks))
+			for t, term := range terms {
+				count, start, end := term.occurrences(toks)
+				d.tf[t] += fieldWeights[f] * float64(count)
+				if f == fieldBody && count > 0 && (d.first[0] < 0 || start < d.first[0]) {
+					d.first = [2]int{start, end}
+				}
+			}
+		}
+		for t := range terms {
+			if d.tf[t] > 0 {
+				df[t]++
+			}
+		}
+		totalLen += d.length
+		docs[i] = d
+	}
+
+	var (
+		n       = float64(len(notes))
+		avgLen  = max(totalLen/max(n, 1), 1)
+		idf     = make([]float64, len(terms))
+		maximum float64 // the score of a note saturated with every term
+	)
+	for t := range terms {
+		idf[t] = math.Log((n-df[t]+0.5)/(df[t]+0.5) + 1)
+		maximum += idf[t] * (bm25K1 + 1)
+	}
+
+	var hits []Hit
+	for i, note := range notes {
+		d := docs[i]
+		h := Hit{Note: note, exactTitle: d.exact}
+		norm := 1 - bm25B + bm25B*d.length/avgLen
+		for t, term := range terms {
+			if d.tf[t] == 0 {
+				continue
+			}
+			h.Score += idf[t] * d.tf[t] * (bm25K1 + 1) / (d.tf[t] + bm25K1*norm)
+			h.MatchedTerms = append(h.MatchedTerms, term.text)
+		}
+		if len(h.MatchedTerms) == 0 {
+			continue
+		}
+		h.Score /= maximum
+		h.Score *= 1 + backlinkBoost*min(1, math.Log1p(float64(backlinks[note.ID]))/math.Log1p(backlinksFullMass))
+		if d.exact {
+			h.Score = 1
+		}
+		h.Score = math.Round(min(h.Score, 1)*1000) / 1000
+		if d.first[0] >= 0 {
+			h.Start, h.End = d.first[0], d.first[1]
+		}
+		h.Snippet = snippet(note.Body, h.Start, h.End)
+		hits = append(hits, h)
+	}
+	return hits
+}
+
+// term is one thing the query asks for: a word, an identifier or a quoted
+// phrase, as the sequence of folded words that must occur one after another.
+type term struct {
+	text  string   // as typed, lowercase
+	words []string // folded
+	// whole is set when the term is one identifier written in parts
+	// (RustFS): it then also matches the same letters written as one word
+	// (rustfs).
+	whole string
+}
+
+// queryTerms splits a query into terms, keeping quoted phrases whole.
+func queryTerms(q string) []term {
+	var terms []term
+	add := func(text string) {
+		toks := tokenize(text)
+		if len(toks) == 0 {
+			return
+		}
+		t := term{text: strings.ToLower(text)}
+		for _, tok := range toks {
+			t.words = append(t.words, tok.text)
+		}
+		if toks[0].wholeEnd == toks[len(toks)-1].end {
+			t.whole = toks[0].whole
+		}
+		if !slices.ContainsFunc(terms, func(other term) bool { return slices.Equal(other.words, t.words) }) {
+			terms = append(terms, t)
+		}
+	}
+	for i, part := range strings.Split(q, `"`) {
 		if i%2 == 1 { // inside quotes
-			if phrase := strings.Join(strings.Fields(part), " "); phrase != "" {
-				terms = append(terms, phrase)
+			add(strings.Join(strings.Fields(part), " "))
+			continue
+		}
+		for _, word := range strings.Fields(part) {
+			add(word)
+		}
+	}
+	return terms
+}
+
+// occurrences counts where the term occurs in toks and returns the byte
+// range of the first place.
+func (t term) occurrences(toks []token) (count, start, end int) {
+	found := func(from, to int) {
+		if count == 0 {
+			start, end = from, to
+		}
+		count++
+	}
+	for i, tok := range toks {
+		switch {
+		case t.whole != "" && tok.text == t.whole:
+			found(tok.start, tok.end)
+		case len(t.words) == 1 && tok.whole == t.words[0]:
+			found(tok.start, tok.wholeEnd)
+		case i+len(t.words) <= len(toks) && tok.text == t.words[0]:
+			last := i + len(t.words) - 1
+			if slices.EqualFunc(toks[i:last+1], t.words, func(tok token, w string) bool { return tok.text == w }) {
+				found(tok.start, toks[last].end)
+			}
+		}
+	}
+	return count, start, end
+}
+
+// exactTitleKey is the query as a title would have to read to equal it.
+func exactTitleKey(q string) string {
+	return tokenKey(tokenize(strings.ReplaceAll(q, `"`, " ")))
+}
+
+func tokenKey(toks []token) string {
+	words := make([]string, len(toks))
+	for i, tok := range toks {
+		words[i] = tok.text
+	}
+	return strings.Join(words, " ")
+}
+
+// token is one word of a text, lowercased and folded, with the byte range
+// it came from. An identifier written in parts yields one token per part;
+// the first also carries the identifier as one word, and where that ends.
+type token struct {
+	text       string
+	start, end int
+	whole      string
+	wholeEnd   int
+}
+
+// tokenize splits s into words at anything that is not a letter or a digit,
+// and identifiers at the capital letters inside them, so that note_search,
+// writeIndex and HTTPServer are found by "search", "index" and "server".
+func tokenize(s string) []token {
+	var toks []token
+	word := func(from, to int) {
+		first := len(toks)
+		part := from
+		runes := []rune(s[from:to])
+		at := from
+		for i, r := range runes {
+			if i > 0 && unicode.IsUpper(r) && (unicode.IsLower(runes[i-1]) || (i+1 < len(runes) && unicode.IsLower(runes[i+1]) && unicode.IsUpper(runes[i-1]))) {
+				toks = append(toks, token{text: fold(strings.ToLower(s[part:at])), start: part, end: at})
+				part = at
+			}
+			at += utf8.RuneLen(r)
+		}
+		toks = append(toks, token{text: fold(strings.ToLower(s[part:to])), start: part, end: to})
+		toks[first].wholeEnd = to
+		if len(toks)-first > 1 {
+			toks[first].whole = fold(strings.ToLower(s[from:to]))
+		}
+	}
+	start := -1
+	for i, r := range s {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			if start < 0 {
+				start = i
 			}
 			continue
 		}
-		terms = append(terms, strings.Fields(part)...)
+		if start >= 0 {
+			word(start, i)
+			start = -1
+		}
 	}
-	slices.Sort(terms)
-	return slices.Compact(terms)
+	if start >= 0 {
+		word(start, len(s))
+	}
+	return toks
 }
 
-// Field weights: where a term occurs says more than how often.
-const (
-	weightTitle = 8
-	weightTag   = 6
-	weightID    = 4
-	weightDesc  = 3
-	maxBodyHits = 10    // a long note must not win on repetition alone
-	weightTerm  = 1_000 // every additional matching term outranks any field weight
-)
+// fold removes the common English endings of a lowercase word, so that a
+// query for "retry" finds "retries" and "deployed" finds "deploying". It is
+// deliberately small: it conflates a few unrelated words and misses
+// irregular forms, and words in other languages pass through unchanged.
+func fold(w string) string {
+	n := len(w)
+	switch {
+	case n > 4 && (strings.HasSuffix(w, "ies") || strings.HasSuffix(w, "ied")):
+		return w[:n-3] + "y"
+	case n > 4 && hasSuffix(w, "sses", "xes", "ches", "shes", "zes"):
+		w = w[:n-2]
+	case n > 3 && strings.HasSuffix(w, "s") && !hasSuffix(w, "ss", "us", "is"):
+		w = w[:n-1]
+	case n > 5 && strings.HasSuffix(w, "ing") && strings.ContainsAny(w[:n-3], "aeiouy"):
+		w = undouble(w[:n-3])
+	case n > 4 && strings.HasSuffix(w, "ed") && !strings.HasSuffix(w, "eed") && strings.ContainsAny(w[:n-2], "aeiouy"):
+		w = undouble(w[:n-2])
+	}
+	if len(w) > 4 && strings.HasSuffix(w, "e") {
+		w = w[:len(w)-1]
+	}
+	return w
+}
 
-func score(n Note, terms []string) (Hit, bool) {
-	var (
-		title = strings.ToLower(n.Title)
-		desc  = strings.ToLower(n.Description)
-		id    = string(n.ID)
-		body  = strings.ToLower(n.Body)
-	)
-	h := Hit{Note: n, Start: -1}
-	for _, t := range terms {
-		pts := weightTitle*strings.Count(title, t) + weightID*strings.Count(id, t) + weightDesc*strings.Count(desc, t)
-		if slices.Contains(n.Tags, t) {
-			pts += weightTag
-		}
-		if at := strings.Index(body, t); at >= 0 {
-			pts += min(strings.Count(body, t), maxBodyHits)
-			if h.Start < 0 || at < h.Start {
-				h.Start, h.End = at, at+len(t)
-			}
-		}
-		if pts > 0 {
-			h.Score += weightTerm + pts
-		}
+func hasSuffix(w string, suffixes ...string) bool {
+	return slices.ContainsFunc(suffixes, func(s string) bool { return strings.HasSuffix(w, s) })
+}
+
+// undouble undoes the doubled consonant of "running" and "stopped".
+func undouble(w string) string {
+	if n := len(w); n > 2 && w[n-1] == w[n-2] && strings.IndexByte("bgmnprt", w[n-1]) >= 0 {
+		return w[:n-1]
 	}
-	if h.Score == 0 {
-		return Hit{}, false
-	}
-	// Lowercasing can change a string's byte length (a few non-ASCII
-	// letters do); then offsets into the lowered body do not address the
-	// original, and the hit carries no range.
-	if h.Start < 0 || len(body) != len(n.Body) {
-		h.Start, h.End = 0, 0
-	}
-	h.Snippet = snippet(n.Body, h.Start, h.End)
-	return h, true
+	return w
 }
 
 const (

@@ -358,10 +358,24 @@ func TestSearch(t *testing.T) {
 			t.Errorf("snippet %q does not surround the match", hit.Snippet)
 		}
 	})
-	t.Run("more matching terms rank first", func(t *testing.T) {
+	t.Run("a note must contain most of the terms", func(t *testing.T) {
 		hits := search("billing rollback ada")
-		if len(hits) != 3 || hits[0].Note.ID != "people/ada" {
-			t.Errorf("hits = %v; want people/ada first (two terms match)", hitIDs(hits))
+		if len(hits) != 1 || hits[0].Note.ID != "people/ada" {
+			t.Fatalf("hits = %v; want only people/ada, the one note with two of the three terms", hitIDs(hits))
+		}
+		if got := hits[0].MatchedTerms; !slices.Equal(got, []string{"billing", "ada"}) {
+			t.Errorf("MatchedTerms = %v, want [billing ada]", got)
+		}
+	})
+	t.Run("partial matches are returned when no note has enough terms", func(t *testing.T) {
+		hits := search("billing checklist")
+		if len(hits) != 2 {
+			t.Fatalf("hits = %v; want both notes that hold one term each", hitIDs(hits))
+		}
+		for _, h := range hits {
+			if len(h.MatchedTerms) != 1 || h.Score <= 0 || h.Score >= 1 {
+				t.Errorf("%s: MatchedTerms %v, Score %v; want one term and a score between 0 and 1", h.Note.ID, h.MatchedTerms, h.Score)
+			}
 		}
 	})
 	t.Run("tags match", func(t *testing.T) {
@@ -392,6 +406,169 @@ func TestSearch(t *testing.T) {
 		hits, _, err := svc.Search(ctx, nb, notebook.SearchParams{Query: "handwritten"})
 		if err != nil || len(hits) != 1 || hits[0].Note.Title != "By hand" {
 			t.Errorf("hits = %v, err %v; want the hand-edited note, titled from its heading", hitIDs(hits), err)
+		}
+	})
+}
+
+// TestSearchRanking holds the ranking to a fixed set of queries over one
+// notebook: the note a query is about must come first.
+func TestSearchRanking(t *testing.T) {
+	svc, _ := newService(t)
+	titled := func(title string) func(*notebook.WriteParams) {
+		return func(p *notebook.WriteParams) { p.Title = &title }
+	}
+	write(t, svc, "services/billing", "Billing retries a failed charge three times, then pages the on-call. See [the gateway](/services/gateway.md).\n", titled("Billing service"))
+	write(t, svc, "services/gateway", "The gateway routes every request. It is deployed from the platform repo and stores sessions in RustFS.\n", titled("Gateway"))
+	write(t, svc, "services/search", "Search calls writeIndex after each change and note_search reads it. The gateway is in front, see [gateway](/services/gateway.md).\n", titled("Search service"))
+	write(t, svc, "runbooks/deploy", "Deploying: run the pipeline, watch the gateway, roll back on errors. More in [gateway](/services/gateway.md).\n", titled("How to deploy"))
+	write(t, svc, "journal/week-50", strings.Repeat("This week the gateway work went on and nothing else of note happened. ", 40)+"One charge was retried.\n", titled("Week 50"))
+	write(t, svc, "decisions/storage", "We keep notes as plain files. An S3Store and a file store both implement the Store interface.\n", titled("Storage"))
+
+	for _, tc := range []struct {
+		name, query, want string
+	}{
+		{"a rare word beats a common one", "gateway retries", "services/billing"},
+		{"endings are folded", "retry", "services/billing"},
+		{"endings are folded both ways", "deploys", "runbooks/deploy"},
+		{"an identifier is found by a part", "index", "services/search"},
+		{"an identifier is found by its snake_case parts", "note search", "services/search"},
+		{"an identifier written apart or together", "rustfs", "services/gateway"},
+		{"an identifier typed in camelCase", "RustFS", "services/gateway"},
+		{"the title that is the query comes first", "gateway", "services/gateway"},
+		{"a short note about the term beats a long one mentioning it", "charge", "services/billing"},
+		{"a phrase", `"roll back on errors"`, "runbooks/deploy"},
+		{"a question with incidental words", "how is the gateway deployed from the repo", "services/gateway"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			hits, _, err := svc.Search(t.Context(), nb, notebook.SearchParams{Query: tc.query})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(hits) == 0 || hits[0].Note.ID != notebook.NoteID(tc.want) {
+				t.Errorf("Search(%q) = %v; want %s first", tc.query, hitIDs(hits), tc.want)
+			}
+		})
+	}
+
+	t.Run("a word is not found inside another", func(t *testing.T) {
+		if hits, _, _ := svc.Search(t.Context(), nb, notebook.SearchParams{Query: "gate"}); len(hits) != 0 {
+			t.Errorf("Search(gate) = %v; want none", hitIDs(hits))
+		}
+	})
+	t.Run("the title that is the query scores 1", func(t *testing.T) {
+		hits, _, _ := svc.Search(t.Context(), nb, notebook.SearchParams{Query: "billing service"})
+		if len(hits) == 0 || hits[0].Note.ID != "services/billing" || hits[0].Score != 1 {
+			t.Errorf("hits = %v, first score %v; want services/billing at 1", hitIDs(hits), hits[0].Score)
+		}
+	})
+	t.Run("backlinks break a tie", func(t *testing.T) {
+		svc, _ := newService(t)
+		write(t, svc, "a", "The kestrel protocol.\n")
+		write(t, svc, "b", "The kestrel protocol.\n")
+		write(t, svc, "c", "See [b](/b.md).\n")
+		hits, _, _ := svc.Search(t.Context(), nb, notebook.SearchParams{Query: "kestrel"})
+		if len(hits) != 2 || hits[0].Note.ID != "b" || hits[0].Score <= hits[1].Score {
+			t.Errorf("hits = %v; want b, which another note links to, above a", hitIDs(hits))
+		}
+	})
+	t.Run("the range cites an identifier", func(t *testing.T) {
+		hits, _, _ := svc.Search(t.Context(), nb, notebook.SearchParams{Query: "writeindex"})
+		if len(hits) != 1 {
+			t.Fatalf("hits = %v; want services/search", hitIDs(hits))
+		}
+		if got := hits[0].Note.Body[hits[0].Start:hits[0].End]; got != "writeIndex" {
+			t.Errorf("Body[Start:End] = %q, want writeIndex", got)
+		}
+	})
+}
+
+func TestSearchNotebooks(t *testing.T) {
+	svc, _ := newService(t)
+	ctx := t.Context()
+	if _, err := svc.CreateNotebook(ctx, "team", "Team", ""); err != nil {
+		t.Fatal(err)
+	}
+	write(t, svc, "mine", "My notes on the kestrel protocol.\n")
+	body := "The kestrel protocol, in full.\n"
+	if _, _, err := svc.WriteNote(ctx, "team", notebook.WriteParams{ID: "kestrel", Title: ptr("Kestrel protocol"), Body: &body, Change: notebook.Change{Actor: "test/1"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Run("hits from every notebook, each naming its own", func(t *testing.T) {
+		hits, _, err := svc.SearchNotebooks(ctx, []notebook.NotebookID{nb, "team", nb}, notebook.SearchParams{Query: "kestrel protocol"})
+		if err != nil || len(hits) != 2 {
+			t.Fatalf("hits = %v, err %v; want one from each notebook", hitIDs(hits), err)
+		}
+		if hits[0].Notebook != "team" || hits[0].Note.ID != "kestrel" || hits[1].Notebook != nb || hits[1].Note.ID != "mine" {
+			t.Errorf("hits = %s:%s, %s:%s; want team:kestrel, whose title is the query, then agent-a:mine",
+				hits[0].Notebook, hits[0].Note.ID, hits[1].Notebook, hits[1].Note.ID)
+		}
+	})
+	t.Run("pages run across notebooks", func(t *testing.T) {
+		nbs := []notebook.NotebookID{nb, "team"}
+		first, next, err := svc.SearchNotebooks(ctx, nbs, notebook.SearchParams{Query: "kestrel", Page: notebook.Page{Limit: 1}})
+		if err != nil || len(first) != 1 || next == "" {
+			t.Fatalf("first page = %v, next %q, err %v", hitIDs(first), next, err)
+		}
+		second, next, err := svc.SearchNotebooks(ctx, nbs, notebook.SearchParams{Query: "kestrel", Page: notebook.Page{Limit: 1, Cursor: next}})
+		if err != nil || len(second) != 1 || next != "" || second[0].Notebook == first[0].Notebook {
+			t.Errorf("second page = %v, next %q, err %v; want the other notebook's note and no further page", hitIDs(second), next, err)
+		}
+	})
+	t.Run("a missing notebook is an error", func(t *testing.T) {
+		if _, _, err := svc.SearchNotebooks(ctx, []notebook.NotebookID{nb, "nowhere"}, notebook.SearchParams{Query: "kestrel"}); !errors.Is(err, notebook.ErrNotFound) {
+			t.Errorf("err = %v, want ErrNotFound", err)
+		}
+	})
+	t.Run("more than eight notebooks is refused", func(t *testing.T) {
+		nbs := make([]notebook.NotebookID, notebook.MaxSearchNotebooks+1)
+		for i := range nbs {
+			nbs[i] = notebook.NotebookID(fmt.Sprintf("n%d", i))
+		}
+		var invalid *notebook.ValidationError
+		if _, _, err := svc.SearchNotebooks(ctx, nbs, notebook.SearchParams{Query: "kestrel"}); !errors.As(err, &invalid) || invalid.Field != "notebooks" {
+			t.Errorf("err = %v, want a validation error on notebooks", err)
+		}
+	})
+}
+
+func TestSimilar(t *testing.T) {
+	svc, _ := newService(t)
+	ctx := t.Context()
+	titled := func(title, desc string) func(*notebook.WriteParams) {
+		return func(p *notebook.WriteParams) { p.Title, p.Description = &title, &desc }
+	}
+	write(t, svc, "services/billing", "Retries three times.\n", titled("Billing retry policy", "How billing retries a failed charge."))
+	write(t, svc, "services/gateway", "Routes requests.\n", titled("Gateway", "What the gateway does."))
+	write(t, svc, "people/ada", "Owns billing.\n", titled("Ada", "Who Ada is."))
+
+	similar := func(n notebook.Note) []notebook.NoteID {
+		t.Helper()
+		hits, err := svc.Similar(ctx, nb, n)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return hitIDs(hits)
+	}
+	t.Run("a note about the same thing under another ID", func(t *testing.T) {
+		n := write(t, svc, "billing/retries", "Three attempts.\n", titled("Retry policy of billing", "Billing retries failed charges."))
+		if got := similar(n); !slices.Equal(got, []notebook.NoteID{"services/billing"}) {
+			t.Errorf("Similar = %v, want only services/billing, and never the note itself", got)
+		}
+	})
+	t.Run("a note about something new", func(t *testing.T) {
+		n := write(t, svc, "zebra", "Stripes.\n", titled("Zebra crossing rules", "When pedestrians go first."))
+		if got := similar(n); len(got) != 0 {
+			t.Errorf("Similar = %v, want none", got)
+		}
+	})
+	t.Run("at most three", func(t *testing.T) {
+		for _, id := range []string{"k1", "k2", "k3", "k4"} {
+			write(t, svc, id, "x\n", titled("Kestrel protocol", ""))
+		}
+		n := write(t, svc, "k5", "x\n", titled("Kestrel protocol", ""))
+		if got := similar(n); len(got) != notebook.MaxSimilar {
+			t.Errorf("Similar = %v, want %d notes", got, notebook.MaxSimilar)
 		}
 	})
 }
