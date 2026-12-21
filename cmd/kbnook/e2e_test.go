@@ -221,6 +221,9 @@ func e2e(t *testing.T, data string) {
 		if got := kb.run("note", "search", "xylophone", "--notebook", "team"); !strings.Contains(got, "handbook") {
 			t.Errorf("the team notebook does not find its own note: %q", got)
 		}
+		if got := kb.run("note", "search", "xylophone", "--notebooks", "default,team"); !strings.Contains(got, "team:handbook") {
+			t.Errorf("a search over both notebooks does not find the team's note: %q", got)
+		}
 		if got := kb.run("notebook", "list"); !strings.Contains(got, "* default") || !strings.Contains(got, "team") {
 			t.Errorf("notebook list:\n%s", got)
 		}

@@ -129,16 +129,35 @@ func (a *app) noteWrite(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	type similarView struct {
+		ID    string  `json:"id"`
+		Title string  `json:"title"`
+		Score float64 `json:"score"`
+	}
 	out := struct {
 		noteView
-		Created bool `json:"created"`
-	}{viewNote(nb, n), created}
+		Created bool          `json:"created"`
+		Similar []similarView `json:"similar,omitempty"`
+	}{noteView: viewNote(nb, n), Created: created}
+	if created {
+		// The note is saved; the hint is best effort.
+		similar, err := svc.Similar(ctx, nb, n)
+		if err != nil {
+			fmt.Fprintf(a.Stderr, "kbnook: looking for similar notes: %v\n", err)
+		}
+		for _, h := range similar {
+			out.Similar = append(out.Similar, similarView{string(h.Note.ID), h.Note.Title, h.Score})
+		}
+	}
 	return a.emit(f.json, out, func(w io.Writer) {
 		verb := "updated"
 		if created {
 			verb = "created"
 		}
 		printSaved(w, verb, out.noteView)
+		for _, s := range out.Similar {
+			fmt.Fprintf(w, "similar: %s  %s  (%.2f)\n", s.ID, s.Title, s.Score)
+		}
 	})
 }
 
@@ -256,20 +275,33 @@ func (a *app) noteList(ctx context.Context, args []string) error {
 }
 
 func (a *app) noteSearch(ctx context.Context, args []string) error {
-	f := a.flags("note search", "<query>", "Full-text search over one notebook. A note matches if any word or \"quoted\nphrase\" occurs; notes matching more of them come first. The search is lexical.", true)
+	f := a.flags("note search", "<query>", "Full-text search over one notebook, by whole words and \"quoted phrases\",\nignoring case and common English endings. Rare words and matches in the title\nrank highest. A note must contain most of the terms; if none does, notes\ncontaining any of them are printed. The search is lexical.", true)
 	typ := f.String("type", "", "only notes of this OKF type, e.g. ADR")
 	tag := f.String("tag", "", "only notes carrying this tag")
 	limit := f.Int("limit", 0, "max hits to print (default 20, max 100)")
 	cursor := f.String("cursor", "", "continue a previous search")
+	notebooks := f.String("notebooks", "", "search several notebooks, comma-separated, at most eight, instead of --notebook")
 	pos, err := f.parse(args, 1, -1)
 	if err != nil {
 		return err
 	}
-	svc, nb, err := a.open(ctx, f.notebook)
-	if err != nil {
-		return err
+	names := list(*notebooks)
+	if len(names) > 0 && f.notebook != "" {
+		return &notebook.ValidationError{Field: "notebooks", Reason: "is given together with --notebook; pass one of them"}
 	}
-	hits, next, err := svc.Search(ctx, nb, notebook.SearchParams{
+	if len(names) == 0 {
+		names = []string{f.notebook}
+	}
+	var (
+		svc *notebook.Service
+		nbs = make([]notebook.NotebookID, len(names))
+	)
+	for i, name := range names {
+		if svc, nbs[i], err = a.open(ctx, name); err != nil {
+			return err
+		}
+	}
+	hits, next, err := svc.SearchNotebooks(ctx, nbs, notebook.SearchParams{
 		Query: strings.Join(pos, " "), Type: *typ, Tag: *tag, Page: notebook.Page{Limit: *limit, Cursor: *cursor},
 	})
 	if err != nil {
@@ -277,22 +309,27 @@ func (a *app) noteSearch(ctx context.Context, args []string) error {
 	}
 	type hitView struct {
 		noteView
-		Score   int    `json:"score"`
-		Snippet string `json:"snippet"`
-		Start   int    `json:"start"`
-		End     int    `json:"end"`
+		Score        float64  `json:"score"`
+		MatchedTerms []string `json:"matched_terms"`
+		Snippet      string   `json:"snippet"`
+		Start        int      `json:"start"`
+		End          int      `json:"end"`
 	}
 	out := struct {
 		Hits       []hitView `json:"hits"`
 		NextCursor string    `json:"next_cursor,omitempty"`
 	}{make([]hitView, len(hits)), next}
 	for i, h := range hits {
-		out.Hits[i] = hitView{viewNote(nb, h.Note), h.Score, h.Snippet, h.Start, h.End}
+		out.Hits[i] = hitView{viewNote(h.Notebook, h.Note), h.Score, h.MatchedTerms, h.Snippet, h.Start, h.End}
 	}
 	defer a.more(f.json, next)
 	return a.emit(f.json, out, func(w io.Writer) {
 		for _, h := range out.Hits {
-			fmt.Fprintf(w, "%s  %s\n", h.ID, h.Title)
+			id := h.ID
+			if len(nbs) > 1 {
+				id = h.Notebook + ":" + id
+			}
+			fmt.Fprintf(w, "%s  %s  (%.2f)\n", id, h.Title, h.Score)
 			if snippet := strings.Join(strings.Fields(h.Snippet), " "); snippet != "" {
 				fmt.Fprintf(w, "    %s\n", snippet)
 			}

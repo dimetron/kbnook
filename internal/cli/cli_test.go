@@ -113,7 +113,7 @@ func TestNoteLifecycle(t *testing.T) {
 	if got := sh.run("note", "list", "--linked-to", "people/ada"); !strings.HasPrefix(got, "services/billing  Note  draft") {
 		t.Errorf("list --linked-to = %q", got)
 	}
-	if got := sh.run("note", "search", "runbook", "on", "call"); !strings.Contains(got, "services/billing  Billing\n    ") || !strings.Contains(got, "people/ada  Ada") {
+	if got := sh.run("note", "search", "runbook", "call"); !strings.Contains(got, "services/billing  Billing  (") || !strings.Contains(got, "people/ada  Ada") {
 		t.Errorf("search = %q, want both notes with a snippet", got)
 	}
 	if hits := sh.json("note", "search", "runbook")["hits"].([]any); len(hits) != 1 || hits[0].(map[string]any)["id"] != "services/billing" {
@@ -182,6 +182,12 @@ func TestNotebooks(t *testing.T) {
 	}
 	if out := sh.run("note", "list", "--notebook", "team"); !strings.HasPrefix(out, "shared ") || strings.Contains(out, "private") {
 		t.Errorf("team notebook lists %q, want only its own note", out)
+	}
+	if out := sh.run("note", "search", "for", "--notebooks", "mine,team"); !strings.Contains(out, "mine:private  ") || !strings.Contains(out, "team:shared  ") {
+		t.Errorf("search over two notebooks:\n%s\nwant both notes, each with its notebook", out)
+	}
+	if out := sh.run("note", "write", "shared-copy", "--notebook", "team", "--title", "shared", "--body", "again"); !strings.Contains(out, "similar: shared  shared  (") {
+		t.Errorf("writing a second note with the same title:\n%s\nwant the first one named as similar", out)
 	}
 	if got := sh.json("notebook", "list")["default_notebook"]; got != "mine" {
 		t.Errorf("default_notebook = %v", got)

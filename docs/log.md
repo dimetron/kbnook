@@ -1,6 +1,16 @@
 # kbnook Update Log
 
 ## 2026-12-20
+* **Update**: [kbnook architecture](/architecture.md) - search covers several notebooks (claude-code/fable-5.2)
+* **Update**: [Keep the MCP surface to ten tools](/adr/0005-keep-the-mcp-surface-to-ten-tools.md) - cross-notebook search added by ADR 9 item 5 (claude-code/fable-5.2)
+* **Update**: [Close five gaps found by comparing kbnook with kbdb](/adr/0009-close-five-gaps-found-by-comparing-kbnook-with-kbdb.md) - item 5 built: search over several notebooks and the similar hint (claude-code/fable-5.2)
+* **Update**: [kbnook architecture](/architecture.md) - search ranks with BM25F (claude-code/fable-5.2)
+* **Update**: [Close five gaps found by comparing kbnook with kbdb](/adr/0009-close-five-gaps-found-by-comparing-kbnook-with-kbdb.md) - status accepted (claude-code/fable-5.2)
+* **Update**: [Search lexically in memory without embeddings](/adr/0004-search-lexically-in-memory-without-embeddings.md) - ranking replaced by ADR 9 item 4 (claude-code/fable-5.2)
+* **Update**: [Close five gaps found by comparing kbnook with kbdb](/adr/0009-close-five-gaps-found-by-comparing-kbnook-with-kbdb.md) (claude-code/fable-5.2)
+* **Update**: [Close five gaps found by comparing kbnook with kbdb](/adr/0009-close-five-gaps-found-by-comparing-kbnook-with-kbdb.md) (claude-code/fable-5.2)
+* **Update**: [Close five gaps found by comparing kbnook with kbdb](/adr/0009-close-five-gaps-found-by-comparing-kbnook-with-kbdb.md) (claude-code/fable-5.2)
+* **Update**: [Close five gaps found by comparing kbnook with kbdb](/adr/0009-close-five-gaps-found-by-comparing-kbnook-with-kbdb.md) - item 4 amended and built: BM25F with folding, identifier parts, a coverage rule and a 0 to 1 score (claude-code/fable-5.2)
 * **Update**: [Offer every tool as a shell command too](/adr/0008-offer-every-tool-as-a-shell-command-too.md) - the filesystem caveat was closed (claude-code/fable-5.2)
 * **Update**: [kbnook architecture](/architecture.md) - claims, the directory lock and end-to-end tests (claude-code/fable-5.2)
 * **Creation**: [Close five gaps found by comparing kbnook with kbdb](/adr/0009-close-five-gaps-found-by-comparing-kbnook-with-kbdb.md) (claude-code/fable-5.2)

@@ -73,11 +73,11 @@ Two agents that should share memory use the same notebook name. Shared knowledge
 |---|---|
 | `notebook_list` | List notebooks and report which one is the caller's own. |
 | `notebook_create` | Create a shared notebook. |
-| `note_write` | Create or replace a note. Omitted fields keep their value. Supports `if_version`, `create_only` and `stale_after`. |
+| `note_write` | Create or replace a note. Omitted fields keep their value. Supports `if_version`, `create_only` and `stale_after`. On creation it returns `similar`: existing notes that may already say the same. |
 | `note_read` | Read a note, in parts if it is long, with its links and backlinks. `index` is the table of contents and `log` the change history. |
 | `note_edit` | Replace exact text in a note, or append to it. |
 | `note_list` | List notes by ID prefix, type or tag, or the notes that link to a given note. |
-| `note_search` | Full-text search with ranked hits, snippets and the byte range of each match. |
+| `note_search` | Full-text search ranked with BM25F: hits with a score from 0 to 1, the terms that matched, a snippet and the byte range of the match. `notebooks` searches up to eight notebooks in one call. |
 | `note_delete` | Delete a note. |
 | `adr_create` | Record a decision as the next numbered ADR, optionally superseding earlier ones. |
 | `adr_update` | Change an ADR's status: proposed, accepted, rejected or deprecated. |
@@ -92,6 +92,7 @@ The same binary runs each tool as a shell command, with no MCP client: for looki
 kbnook note write ops/retry --body-file retry.md --tags ops     # or --body-file - for stdin
 kbnook note read ops/retry                                      # --raw prints only the body
 kbnook note search retry policy
+kbnook note search retry policy --notebooks default,team       # several notebooks at once
 kbnook note list --prefix adr/
 kbnook adr create "Use plain files" --decision "We store notes as files." --status accepted
 kbnook --notebook team note list --json | jq -r '.notes[].id'
