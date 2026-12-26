@@ -275,7 +275,7 @@ func (a *app) noteList(ctx context.Context, args []string) error {
 }
 
 func (a *app) noteSearch(ctx context.Context, args []string) error {
-	f := a.flags("note search", "<query>", "Full-text search over one notebook, by whole words and \"quoted phrases\",\nignoring case and common English endings. Rare words and matches in the title\nrank highest. A note must contain most of the terms; if none does, notes\ncontaining any of them are printed. The search is lexical.", true)
+	f := a.flags("note search", "<query>", "Full-text search over one notebook, or several with --notebooks, by whole words and \"quoted phrases\",\nignoring case and common English endings. Rare words and matches in the title\nrank highest. A note must contain most of the terms; if none does, notes\ncontaining any of them are printed. The search is lexical.", true)
 	typ := f.String("type", "", "only notes of this OKF type, e.g. ADR")
 	tag := f.String("tag", "", "only notes carrying this tag")
 	limit := f.Int("limit", 0, "max hits to print (default 20, max 100)")

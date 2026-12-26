@@ -185,3 +185,33 @@ func TestADRDescriptionIsTheFirstSentenceOfTheDecision(t *testing.T) {
 		}
 	}
 }
+
+func TestADRReferences(t *testing.T) {
+	svc, _ := newService(t)
+	first := createADR(t, svc, notebook.ADRParams{Title: "Use OKF", Decision: "We use OKF."})
+	write(t, svc, "notes/plain", "not a decision")
+
+	for _, ref := range []string{"1", "0001", "ADR-1", "adr-0001", string(first.ID), "/" + string(first.ID) + ".md"} {
+		n, err := svc.SetADRStatus(t.Context(), nb, ref, notebook.ADRAccepted, notebook.Change{})
+		if err != nil || n.ID != first.ID {
+			t.Errorf("SetADRStatus(%q) = %q, %v; want %q", ref, n.ID, err, first.ID)
+		}
+	}
+	for _, ref := range []string{"9", "adr/0009-missing", "notes/plain"} {
+		if _, err := svc.SetADRStatus(t.Context(), nb, ref, notebook.ADRAccepted, notebook.Change{}); !errors.Is(err, notebook.ErrNotFound) {
+			t.Errorf("SetADRStatus(%q) error = %v, want ErrNotFound", ref, err)
+		}
+	}
+	_, err := svc.SetADRStatus(t.Context(), nb, "Not An ID!", notebook.ADRAccepted, notebook.Change{})
+	var ve *notebook.ValidationError
+	if !errors.As(err, &ve) || ve.Field != "id" {
+		t.Errorf("a malformed reference: error = %v, want an id ValidationError", err)
+	}
+	_, err = svc.CreateADR(t.Context(), nb, notebook.ADRParams{Title: "Second", Decision: "Two.", Supersedes: []string{"7"}})
+	if !errors.Is(err, notebook.ErrNotFound) {
+		t.Errorf("superseding a decision that does not exist: error = %v, want ErrNotFound", err)
+	}
+	if notes, _, _ := svc.ListNotes(t.Context(), nb, notebook.ListParams{Prefix: "adr/"}); len(notes) != 1 {
+		t.Errorf("%d ADRs after a refused supersede, want only the first", len(notes))
+	}
+}

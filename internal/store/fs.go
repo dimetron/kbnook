@@ -33,6 +33,21 @@ type FS struct {
 
 	mu     sync.Mutex // guards writes to the tree, and hashes
 	hashes map[string]fileHash
+
+	// fault, when set, is asked before the steps whose failure the operating
+	// system decides (taking the lock, writing, closing and chmod-ing the
+	// temporary file, reading file information) and may return an error for
+	// the step. It is nil outside tests, which use it to see those failures
+	// handled.
+	fault func(step string) error
+}
+
+// fails reports the injected failure of a step, if any.
+func (s *FS) fails(step string) error {
+	if s.fault == nil {
+		return nil
+	}
+	return s.fault(step)
 }
 
 // fileHash remembers a file's version so List does not reread unchanged files.
@@ -99,7 +114,7 @@ func (s *FS) Put(_ context.Context, key string, data []byte, cond notebook.Cond)
 			return "", fmt.Errorf("put %q: version changed: %w", key, notebook.ErrConflict)
 		}
 	}
-	if err := writeAtomic(path, data, cond.Absent); err != nil {
+	if err := s.writeAtomic(path, data, cond.Absent); err != nil {
 		if errors.Is(err, fs.ErrExist) {
 			return "", fmt.Errorf("put %q: already exists: %w", key, notebook.ErrConflict)
 		}
@@ -117,7 +132,11 @@ func (s *FS) lock() (func(), error) {
 	if err != nil {
 		return nil, fmt.Errorf("open lock file: %w", err)
 	}
-	if err := lockFile(f); err != nil {
+	err = lockFile(f)
+	if err == nil {
+		err = s.fails("flock")
+	}
+	if err != nil {
 		return nil, errors.Join(fmt.Errorf("lock store directory: %w", err), f.Close())
 	}
 	return func() { f.Close() }, nil // closing releases the lock
@@ -127,7 +146,7 @@ func (s *FS) lock() (func(), error) {
 // crash never sees a half-written file. With create set it instead links
 // the finished file into place, which fails with fs.ErrExist if path
 // exists: unlike a check before a rename, that holds between processes.
-func writeAtomic(path string, data []byte, create bool) (err error) {
+func (s *FS) writeAtomic(path string, data []byte, create bool) (err error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
@@ -140,13 +159,22 @@ func writeAtomic(path string, data []byte, create bool) (err error) {
 			err = errors.Join(err, os.Remove(tmp.Name()))
 		}
 	}()
-	if _, err = tmp.Write(data); err != nil {
+	if _, err = tmp.Write(data); err == nil {
+		err = s.fails("write")
+	}
+	if err != nil {
 		return errors.Join(err, tmp.Close())
 	}
-	if err = tmp.Close(); err != nil {
+	if err = tmp.Close(); err == nil {
+		err = s.fails("close")
+	}
+	if err != nil {
 		return err
 	}
-	if err = os.Chmod(tmp.Name(), 0o644); err != nil {
+	if err = os.Chmod(tmp.Name(), 0o644); err == nil {
+		err = s.fails("chmod")
+	}
+	if err != nil {
 		return err
 	}
 	if create {
@@ -203,10 +231,7 @@ func (s *FS) List(ctx context.Context, prefix string) ([]notebook.Object, error)
 		if hidden {
 			return nil
 		}
-		rel, err := filepath.Rel(s.root, path)
-		if err != nil {
-			return err
-		}
+		rel, _ := filepath.Rel(s.root, path) // path is under the root, so there is always a relative form
 		key := filepath.ToSlash(rel)
 		if !strings.HasPrefix(key, prefix) {
 			return nil
@@ -232,6 +257,9 @@ func (s *FS) List(ctx context.Context, prefix string) ([]notebook.Object, error)
 // its size or modification time changed since the last call.
 func (s *FS) fileVersion(key, path string, d fs.DirEntry) (string, error) {
 	info, err := d.Info()
+	if err == nil {
+		err = s.fails("info")
+	}
 	if err != nil {
 		return "", err
 	}

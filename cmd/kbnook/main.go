@@ -141,10 +141,17 @@ var version string
 // buildVersion reports the version of this binary: the one linked in by a
 // release build, or else the module version that `go install` records.
 func buildVersion() string {
-	if version != "" {
-		return version
+	info, ok := debug.ReadBuildInfo()
+	return versionOf(version, info, ok)
+}
+
+// versionOf picks the version to report from the linked-in one and the
+// build information, which a binary built without module support lacks.
+func versionOf(linked string, info *debug.BuildInfo, ok bool) string {
+	if linked != "" {
+		return linked
 	}
-	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" {
+	if ok && info.Main.Version != "" {
 		return info.Main.Version
 	}
 	return "(devel)"
@@ -257,6 +264,11 @@ func serveHTTP(ctx context.Context, cfg config, logger *slog.Logger, newServer f
 	if err != nil {
 		return fmt.Errorf("listen on %q: %w", cfg.http, err)
 	}
+	return serveOn(ctx, ln, cfg, logger, newServer)
+}
+
+// serveOn serves on ln until ctx is cancelled or the listener fails.
+func serveOn(ctx context.Context, ln net.Listener, cfg config, logger *slog.Logger, newServer func(notebook.NotebookID, *mcp.SchemaCache) *mcp.Server) error {
 	srv := &http.Server{Handler: newHTTPHandler(cfg, logger, newServer), ReadHeaderTimeout: 10 * time.Second}
 	logger.Info("serving on http", "addr", ln.Addr().String(), "data", cfg.data, "notebook", cfg.notebook, "auth", cfg.token != "")
 
@@ -271,7 +283,7 @@ func serveHTTP(ctx context.Context, cfg config, logger *slog.Logger, newServer f
 	// Shutdown gets its own deadline, detached from the cancelled ctx.
 	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
-	err = srv.Shutdown(shutdownCtx)
+	err := srv.Shutdown(shutdownCtx)
 	<-serveErr // Serve has returned http.ErrServerClosed
 	if errors.Is(err, context.DeadlineExceeded) {
 		return srv.Close() // open MCP streams never go idle; cut them

@@ -78,11 +78,8 @@ func (s *Service) CreateNotebook(ctx context.Context, id NotebookID, title, desc
 		title = string(id)
 	}
 	nb := Notebook{ID: id, Title: title, Description: description, Created: s.now().UTC().Truncate(time.Second)}
-	data, err := json.MarshalIndent(nb, "", "  ")
-	if err != nil {
-		return Notebook{}, fmt.Errorf("create notebook %q: %w", id, err)
-	}
-	_, err = s.store.Put(ctx, notebookKey(id), append(data, '\n'), Cond{Absent: true})
+	data, _ := json.MarshalIndent(nb, "", "  ") // strings and a time: encoding cannot fail
+	_, err := s.store.Put(ctx, notebookKey(id), append(data, '\n'), Cond{Absent: true})
 	if errors.Is(err, ErrConflict) {
 		return Notebook{}, fmt.Errorf("notebook %q already exists: %w", id, ErrConflict)
 	}
@@ -307,6 +304,7 @@ func (s *Service) put(ctx context.Context, nb NotebookID, n Note, cond Cond, act
 	}
 	n.Version = version
 	n.links = extractLinks(n)
+	n.words = new(noteWords)
 	return n, nil
 }
 

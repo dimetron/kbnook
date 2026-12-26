@@ -680,3 +680,118 @@ func TestBundleIsOKFConformant(t *testing.T) {
 		t.Errorf("a body that looks like frontmatter was not kept as body: %q", n.Body)
 	}
 }
+
+// Every operation on a notebook that was never created says so, by
+// ErrNotFound and by name, so the caller knows to create it first.
+func TestUnknownNotebook(t *testing.T) {
+	svc, _ := newService(t)
+	const ghost = notebook.NotebookID("ghost")
+	body := "x"
+	for _, tc := range []struct {
+		name string
+		do   func() error
+	}{
+		{"Note", func() error { _, err := svc.Note(t.Context(), ghost, "a"); return err }},
+		{"WriteNote", func() error {
+			_, _, err := svc.WriteNote(t.Context(), ghost, notebook.WriteParams{ID: "a", Body: &body})
+			return err
+		}},
+		{"EditNote", func() error {
+			_, err := svc.EditNote(t.Context(), ghost, notebook.EditParams{ID: "a", New: "x"})
+			return err
+		}},
+		{"DeleteNote", func() error { return svc.DeleteNote(t.Context(), ghost, "a", notebook.Change{}) }},
+		{"ListNotes", func() error { _, _, err := svc.ListNotes(t.Context(), ghost, notebook.ListParams{}); return err }},
+		{"Search", func() error {
+			_, _, err := svc.Search(t.Context(), ghost, notebook.SearchParams{Query: "x"})
+			return err
+		}},
+		{"Graph", func() error { _, _, err := svc.Graph(t.Context(), ghost, notebook.Note{ID: "a"}); return err }},
+		{"Similar", func() error {
+			_, err := svc.Similar(t.Context(), ghost, notebook.Note{ID: "a", Title: "Deploy plan"})
+			return err
+		}},
+		{"CreateADR", func() error {
+			_, err := svc.CreateADR(t.Context(), ghost, notebook.ADRParams{Title: "T", Decision: "D"})
+			return err
+		}},
+		{"SetADRStatus", func() error {
+			_, err := svc.SetADRStatus(t.Context(), ghost, "1", notebook.ADRAccepted, notebook.Change{})
+			return err
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := tc.do()
+			if !errors.Is(err, notebook.ErrNotFound) || !strings.Contains(err.Error(), `"ghost"`) {
+				t.Errorf("error = %v, want ErrNotFound naming the notebook", err)
+			}
+		})
+	}
+}
+
+// index.md and log.md belong to the server: they can be read but not
+// written, edited or deleted, at the root or in a directory.
+func TestReservedIDsAreReadOnly(t *testing.T) {
+	svc, _ := newService(t)
+	body := "x"
+	for _, id := range []notebook.NoteID{"index", "log", "dir/index", "dir/log"} {
+		checks := map[string]error{}
+		_, _, checks["WriteNote"] = svc.WriteNote(t.Context(), nb, notebook.WriteParams{ID: id, Body: &body})
+		_, checks["EditNote"] = svc.EditNote(t.Context(), nb, notebook.EditParams{ID: id, New: "x"})
+		checks["DeleteNote"] = svc.DeleteNote(t.Context(), nb, id, notebook.Change{})
+		for op, err := range checks {
+			var ve *notebook.ValidationError
+			if !errors.As(err, &ve) || ve.Field != "id" || !strings.Contains(err.Error(), "read-only") && !strings.Contains(err.Error(), "cannot be deleted") {
+				t.Errorf("%s(%q) error = %v, want an id ValidationError saying it is server-maintained", op, id, err)
+			}
+		}
+	}
+	if _, err := svc.Note(t.Context(), nb, "index"); err != nil && !errors.Is(err, notebook.ErrNotFound) {
+		t.Errorf("reading the index: %v", err)
+	}
+}
+
+func TestEditNoteBodyLimit(t *testing.T) {
+	svc, _ := newService(t)
+	write(t, svc, "big", strings.Repeat("x", notebook.MaxBodyBytes-1)+"\n") // exactly at the limit
+	_, err := svc.EditNote(t.Context(), nb, notebook.EditParams{ID: "big", New: "y"})
+	var ve *notebook.ValidationError
+	if !errors.As(err, &ve) || ve.Field != "new_text" || !strings.Contains(err.Error(), "start a new note") {
+		t.Fatalf("error = %v, want a new_text ValidationError telling the caller to start a new note", err)
+	}
+	n, err := svc.Note(t.Context(), nb, "big")
+	if err != nil || len(n.Body) != notebook.MaxBodyBytes {
+		t.Errorf("the note changed: %d bytes, %v", len(n.Body), err)
+	}
+}
+
+func TestWriteNoteVersionOfAMissingNote(t *testing.T) {
+	svc, _ := newService(t)
+	body := "x"
+	_, _, err := svc.WriteNote(t.Context(), nb, notebook.WriteParams{ID: "never", Body: &body, IfVersion: "v1"})
+	if !errors.Is(err, notebook.ErrConflict) || !strings.Contains(err.Error(), "no longer exists") {
+		t.Errorf("error = %v, want ErrConflict saying the note no longer exists", err)
+	}
+	if _, err := svc.Note(t.Context(), nb, "never"); !errors.Is(err, notebook.ErrNotFound) {
+		t.Errorf("a refused write created the note: %v", err)
+	}
+}
+
+func TestWriteNoteIgnoresBlankTags(t *testing.T) {
+	svc, _ := newService(t)
+	n := write(t, svc, "tagged", "x", func(p *notebook.WriteParams) { p.Tags = []string{" ", "Ops", ""} })
+	if want := []string{"ops"}; !slices.Equal(n.Tags, want) {
+		t.Errorf("tags = %v, want %v", n.Tags, want)
+	}
+}
+
+func TestSimilarWithoutWords(t *testing.T) {
+	svc, _ := newService(t)
+	write(t, svc, "a", "x")
+	// A title of punctuation has nothing to compare, so there is nothing to
+	// report, whatever the notebook holds.
+	hits, err := svc.Similar(t.Context(), nb, notebook.Note{ID: "b", Title: `"!!" -- ?`})
+	if err != nil || len(hits) != 0 {
+		t.Errorf("Similar = %v, %v; want no hits and no error", hitIDs(hits), err)
+	}
+}

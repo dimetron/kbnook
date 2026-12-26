@@ -42,25 +42,44 @@ func New(svc *notebook.Service, cfg Config) *mcp.Server {
 			Instructions: fmt.Sprintf(instructions, cfg.DefaultNotebook),
 			Logger:       cfg.Logger,
 			SchemaCache:  cfg.SchemaCache,
-			Capabilities: &mcp.ServerCapabilities{}, // tools only; inferred when they are added
+			Capabilities: &mcp.ServerCapabilities{}, // inferred from the tools and resources added
 		},
 	)
 	h := &handlers{svc: svc, def: cfg.DefaultNotebook, log: cfg.Logger}
 	h.registerNotebooks(s)
 	h.registerNotes(s)
 	h.registerADRs(s)
+	h.registerResources(s)
 	return s
 }
 
+// The capture policy says what a notebook is for (ADR 9, item 1). Each
+// sentence is quoted word for word by the server instructions and by the
+// tools it concerns, so a model reads the same rule wherever it looks;
+// TestCapturePolicyIsQuoted holds them to it.
+const (
+	policySearch = "Search before answering from assumption whenever earlier work may have recorded something; an empty result means nothing was recorded, not that the thing is false, so treat it as a gap to investigate."
+	policyStore  = "Store decisions and their reasons, corrections, preferences, and what cost effort to find out; do not store what the code or its docs already say, summaries of the conversation, guesses, or secrets."
+	policyFix    = "When a note is wrong or outdated, fix it in place with note_edit or note_write instead of writing a second note."
+)
+
+// instructions is formatted with the session's own notebook.
 const instructions = `kbnook keeps knowledge in notebooks: isolated wikis of markdown notes in the Open Knowledge Format (OKF).
 
 Your own notebook is %q. Every tool uses it unless you pass "notebook", so treat it as your long-term memory: it persists across sessions and no other agent writes to it by default.
 
+What a notebook is for:
+- ` + policySearch + `
+- ` + policyStore + `
+- ` + policyFix + `
+
+How to use it:
 - Start of a task: note_read id "index" for the table of contents, or note_search for what you need. Read before you assume.
-- Learned something durable (a decision, a preference, how a system works): note_write a focused note, one topic per note, with a one-line description. Use path-like IDs such as "projects/kbnook" to group notes.
+- Learned something durable: note_write a focused note, one topic per note, with a one-line description. Use path-like IDs such as "projects/kbnook" to group notes.
 - Changing part of a note: note_edit replaces exact text or appends, without resending the note.
 - Architecture decisions: adr_create records one as a numbered ADR; adr_update moves it from proposed to accepted or rejected. To reverse a decision, create a new ADR that supersedes it.
 - Link related notes with markdown links to "/<id>.md": note_read returns each note's links and backlinks, so links are how you later get from one fact to the ones around it.
+- Notes are also resources at kbnook://<notebook>/<id>; search hits and writes link to them.
 - Other notebooks are for shared knowledge: notebook_list shows them.`
 
 type handlers struct {
