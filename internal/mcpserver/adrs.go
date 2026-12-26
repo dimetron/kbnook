@@ -61,7 +61,9 @@ func (h *handlers) adrCreate(ctx context.Context, req *mcp.CallToolRequest, in a
 	if err != nil {
 		return fail(err)
 	}
-	return nil, infoOf(nb, n), nil
+	out := infoOf(nb, n)
+	res, err := withLinks(out, noteLink(nb, n))
+	return res, out, err
 }
 
 type adrUpdateInput struct {
@@ -87,5 +89,7 @@ func (h *handlers) adrUpdate(ctx context.Context, req *mcp.CallToolRequest, in a
 	if err != nil {
 		return fail(err)
 	}
-	return nil, infoOf(nb, n), nil
+	out := infoOf(nb, n)
+	res, err := withLinks(out, noteLink(nb, n))
+	return res, out, err
 }

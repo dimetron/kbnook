@@ -6,6 +6,7 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"sync"
 	"unicode"
 	"unicode/utf8"
 )
@@ -186,13 +187,7 @@ func rank(notes []Note, terms []term, titleKey string) []Hit {
 		for _, to := range n.links {
 			backlinks[to]++
 		}
-		fields := [fieldCount][]token{
-			fieldTitle: tokenize(n.Title),
-			fieldTags:  tokenize(strings.Join(n.Tags, " ")),
-			fieldID:    tokenize(string(n.ID)),
-			fieldDesc:  tokenize(n.Description),
-			fieldBody:  tokenize(n.Body),
-		}
+		fields := n.fields()
 		d := doc{tf: make([]float64, len(terms)), first: [2]int{-1, -1}, exact: titleKey != "" && tokenKey(fields[fieldTitle]) == titleKey}
 		for f, toks := range fields {
 			d.length += float64(len(toks))
@@ -252,6 +247,33 @@ func rank(notes []Note, terms []term, titleKey string) []Hit {
 		hits = append(hits, h)
 	}
 	return hits
+}
+
+// noteWords holds a note's fields split into words, found on first use.
+type noteWords struct {
+	once   sync.Once
+	fields [fieldCount][]token
+}
+
+// fields returns the note's searchable fields as words. Splitting is most
+// of the cost of a search, so it is done once per version of a note and
+// kept with the cached note; a note made without parsing is split anew.
+func (n Note) fields() *[fieldCount][]token {
+	split := func() [fieldCount][]token {
+		return [fieldCount][]token{
+			fieldTitle: tokenize(n.Title),
+			fieldTags:  tokenize(strings.Join(n.Tags, " ")),
+			fieldID:    tokenize(string(n.ID)),
+			fieldDesc:  tokenize(n.Description),
+			fieldBody:  tokenize(n.Body),
+		}
+	}
+	if n.words == nil {
+		f := split()
+		return &f
+	}
+	n.words.once.Do(func() { n.words.fields = split() })
+	return &n.words.fields
 }
 
 // term is one thing the query asks for: a word, an identifier or a quoted
@@ -395,7 +417,7 @@ func fold(w string) string {
 	switch {
 	case n > 4 && (strings.HasSuffix(w, "ies") || strings.HasSuffix(w, "ied")):
 		return w[:n-3] + "y"
-	case n > 4 && hasSuffix(w, "sses", "xes", "ches", "shes", "zes"):
+	case n > 4 && hasSuffix(w, "sses", "xes", "ches", "shes", "zzes"):
 		w = w[:n-2]
 	case n > 3 && strings.HasSuffix(w, "s") && !hasSuffix(w, "ss", "us", "is"):
 		w = w[:n-1]

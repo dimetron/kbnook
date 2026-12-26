@@ -4,7 +4,7 @@ title: Keep the MCP surface to ten tools
 description: "The server exposes ten tools, named `noun_verb`:"
 tags: [adr]
 status: stable
-generated: { by: claude-code/fable-5.2, at: 2026-12-20T23:10:39Z }
+generated: { by: claude-code/opus-5.5, at: 2026-12-24T02:49:16Z }
 adr_status: accepted
 ---
 
@@ -34,3 +34,5 @@ Deliberately left out, to add only when a real need shows up: rename or move (wr
 - Adding a tool later is compatible; removing one is not, which is the reason to start small.
 
 **Later change (2026-12-21).** Cross-notebook search is no longer left out: `note_search` takes `notebooks`, and `note_write` returns `similar` when it creates a note ([ADR 9](/adr/0009-close-five-gaps-found-by-comparing-kbnook-with-kbdb.md), item 5). The surface is still ten tools.
+
+**Later change (2026-12-24).** MCP resources are no longer left out: every note is a read-only resource at `kbnook://<notebook>/<id>`, and search and write results link to it ([ADR 10](/adr/0010-shape-the-surface-for-2026-clients-and-add-a-search-index.md)). The surface is still ten tools.

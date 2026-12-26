@@ -16,7 +16,9 @@ func (h *handlers) registerNotes(s *mcp.Server) {
 		Description: "Create a note, or replace an existing one, in a notebook. " +
 			"A note is one markdown page about one topic, stored as an OKF concept document. Write it to make sense out of context: name things in full, and say why as well as what. " +
 			"On an existing note, arguments you omit keep their current value, so you can change the title, tags or status without resending the body. " +
-			"To change part of a long body use note_edit instead. Returns the note's metadata and new version; when it creates a note it also returns similar, existing notes that may already record the same thing.",
+			"To change part of a long body use note_edit instead. Returns the note's metadata and new version, and a link to the note as a resource; when it creates a note it also returns similar, existing notes that may already record the same thing. " +
+			policyStore + " " + policyFix + " " +
+			`Example: {"id": "projects/kbnook/storage", "title": "kbnook storage", "description": "Why notebooks are files on disk or S3 and not a database.", "tags": ["kbnook", "decision"], "body": "# Storage\n\nNotes are OKF files because ..."}`,
 		Annotations: destructive("Write note", true),
 	}, h.noteWrite)
 
@@ -34,7 +36,9 @@ func (h *handlers) registerNotes(s *mcp.Server) {
 		Description: "Change part of a note's body without resending the rest. " +
 			"With old_text, replaces that exact text with new_text; old_text must occur exactly once unless replace_all is set. " +
 			"With old_text omitted, appends new_text to the end of the body, which suits journals and running logs. " +
-			"Metadata is unchanged; use note_write for title, tags or status.",
+			"Metadata is unchanged; use note_write for title, tags or status. " +
+			policyFix + " " +
+			`Example: {"id": "runbooks/deploy", "old_text": "Roll back with kubectl.", "new_text": "Roll back with the pipeline's revert job; kubectl skips the audit log."}`,
 		Annotations: destructive("Edit note", false),
 	}, h.noteEdit)
 
@@ -49,11 +53,12 @@ func (h *handlers) registerNotes(s *mcp.Server) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "note_search",
 		Description: "Full-text search over the notes of one notebook, or of several named in notebooks. " +
-			"Call it before answering from assumption whenever earlier work may have recorded something relevant; an empty result means nothing was recorded, not that the thing is false. " +
+			policySearch + " " +
 			"Matches whole words and \"quoted phrases\" in titles, descriptions, tags, IDs and bodies, ignoring case and common English endings (retry finds retries); an identifier is also found by its parts (index finds writeIndex). " +
 			"Hits are ranked so that rare words and matches in the title count most. A note must contain most of the query's terms; if none does, notes containing any term are returned, and matched_terms shows which. " +
 			"The search is lexical, not semantic: it does not look inside words (kube does not find kubernetes), so try synonyms or the full word if the first query misses. " +
-			"Each hit has a snippet and the byte range of the match in the body; call note_read for the full note.",
+			"Each hit has a snippet, the byte range of the match in the body, and a link to the note as a resource; call note_read for the full note. " +
+			`Example: {"query": "deploy \"rollback plan\"", "notebooks": ["agent-a", "team-platform"], "limit": 5}`,
 		Annotations: readOnly("Search notes"),
 	}, h.noteSearch)
 
@@ -145,7 +150,8 @@ func (h *handlers) noteWrite(ctx context.Context, req *mcp.CallToolRequest, in n
 			out.Similar = append(out.Similar, similarNote{ID: string(hit.Note.ID), Title: hit.Note.Title, Score: hit.Score})
 		}
 	}
-	return nil, out, nil
+	res, err := withLinks(out, noteLink(nb, n))
+	return res, out, err
 }
 
 // optional maps an omitted string argument to nil.
@@ -225,15 +231,7 @@ func (h *handlers) noteRead(ctx context.Context, _ *mcp.CallToolRequest, in note
 	}
 	limit = min(limit, maxReadBytes)
 
-	// Cut on rune boundaries so a part is always valid UTF-8.
-	start := in.Offset
-	for start < len(n.Body) && !utf8.RuneStart(n.Body[start]) {
-		start++
-	}
-	end := min(start+limit, len(n.Body))
-	for end < len(n.Body) && !utf8.RuneStart(n.Body[end]) {
-		end--
-	}
+	start, end := cutBody(n.Body, in.Offset, limit)
 	out := noteReadOutput{
 		noteInfo:   infoOf(nb, n),
 		Body:       n.Body[start:end],
@@ -284,7 +282,9 @@ func (h *handlers) noteEdit(ctx context.Context, req *mcp.CallToolRequest, in no
 	if err != nil {
 		return fail(err)
 	}
-	return nil, infoOf(nb, n), nil
+	out := infoOf(nb, n)
+	res, err := withLinks(out, noteLink(nb, n))
+	return res, out, err
 }
 
 type noteListInput struct {
@@ -379,10 +379,13 @@ func (h *handlers) noteSearch(ctx context.Context, _ *mcp.CallToolRequest, in no
 		return fail(err)
 	}
 	out := noteSearchOutput{Hits: make([]noteHit, len(hits)), NextCursor: next}
+	links := make([]*mcp.ResourceLink, len(hits))
 	for i, hit := range hits {
 		out.Hits[i] = noteHit{noteInfo: infoOf(hit.Notebook, hit.Note), Score: hit.Score, MatchedTerms: hit.MatchedTerms, Snippet: hit.Snippet, Start: hit.Start, End: hit.End}
+		links[i] = noteLink(hit.Notebook, hit.Note)
 	}
-	return nil, out, nil
+	res, err := withLinks(out, links...)
+	return res, out, err
 }
 
 type noteDeleteInput struct {
@@ -412,4 +415,19 @@ func (h *handlers) noteDelete(ctx context.Context, req *mcp.CallToolRequest, in 
 		return fail(err)
 	}
 	return nil, noteDeleteOutput{Notebook: string(nb), Deleted: string(id)}, nil
+}
+
+// cutBody returns the byte range of body that starts at or after offset and
+// holds at most limit bytes, cut on rune boundaries so a part is always valid
+// UTF-8.
+func cutBody(body string, offset, limit int) (start, end int) {
+	start = offset
+	for start < len(body) && !utf8.RuneStart(body[start]) {
+		start++
+	}
+	end = min(start+limit, len(body))
+	for end < len(body) && !utf8.RuneStart(body[end]) {
+		end--
+	}
+	return start, end
 }

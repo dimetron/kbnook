@@ -219,6 +219,11 @@ func TestErrors(t *testing.T) {
 		{"bad status", []string{"note", "write", "b", "--body", "y", "--status", "done"}, "invalid status"},
 		{"bad ADR status", []string{"adr", "update", "1", "superseded"}, "invalid status"},
 		{"bad linked-to", []string{"note", "list", "--linked-to", "Not An ID"}, "invalid linked-to"},
+		{"delete without an ID", []string{"note", "delete"}, "want <id>"},
+		{"delete in an invalid notebook", []string{"note", "delete", "a", "--notebook", "Bad Name"}, "invalid"},
+		{"delete invalid ID", []string{"note", "delete", "Not An ID"}, "invalid id"},
+		{"delete missing note", []string{"note", "delete", "nope"}, "nope"},
+		{"delete in missing notebook", []string{"note", "delete", "a", "--notebook", "nope"}, "kbnook notebook create"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

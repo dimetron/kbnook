@@ -58,6 +58,12 @@ type Note struct {
 	// links caches extractLinks for the stored content. It is set when a
 	// note is parsed from, or written to, the store.
 	links []NoteID
+	// words caches the note's text split into words for search. Like
+	// links it is made afresh when a note is parsed or written; copies of a
+	// note share it, so the words are found once per version. A copy whose
+	// title, tags, description, body or ID is changed must get a new one (put
+	// does), or search would read the old words.
+	words *noteWords
 }
 
 // Extra returns the note's uninterpreted frontmatter as key to source text,
@@ -130,6 +136,7 @@ func parseNote(id NoteID, data []byte, version string) Note {
 		n.Title = deriveTitle(id, body)
 	}
 	n.links = extractLinks(n)
+	n.words = new(noteWords)
 	return n
 }
 

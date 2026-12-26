@@ -1,5 +1,37 @@
 # kbnook Update Log
 
+## 2026-12-26
+* **Creation**: [agent-memory (xChuCx): git-native markdown project memory with staged, human-reviewed writes](/research/xchucx-agent-memory.md) - Research note on xchucx-agent-memory, compared with kbnook (claude-code/opus-5.5)
+* **Creation**: [X-Ray: Go agent-memory substrate with typed MemoryCell items and a code graph](/research/x-ray.md) - Research note on x-ray, compared with kbnook (claude-code/opus-5.5)
+* **Creation**: [OKF Agent Memory: Git-native OKF v0.3 knowledge bundle with a Go CLI and stdio MCP server](/research/okf-agent-memory.md) - Research note on okf-agent-memory, compared with kbnook (claude-code/opus-5.5)
+* **Creation**: [MemOS: Python memory operating system with MemCubes, a graph store and a scheduler](/research/memos.md) - Research note on memos, compared with kbnook (claude-code/opus-5.5)
+* **Creation**: [mem0 and OpenMemory: LLM-extracted fact memory layer with vector search](/research/mem0.md) - Research note on mem0, compared with kbnook (claude-code/opus-5.5)
+* **Creation**: [MCP reference memory server: entities, relations and observations in one JSONL file](/research/mcp-reference-memory.md) - Research note on mcp-reference-memory, compared with kbnook (claude-code/opus-5.5)
+* **Creation**: [Letta (formerly MemGPT): stateful agents that edit their own memory](/research/letta.md) - Research note on letta, compared with kbnook (claude-code/opus-5.5)
+* **Creation**: [LangMem: LangGraph memory tools, background memory manager and prompt optimizer](/research/langmem.md) - Research note on langmem, compared with kbnook (claude-code/opus-5.5)
+* **Creation**: [Hindsight: retain/recall/reflect agent memory with banks on PostgreSQL](/research/hindsight.md) - Research note on hindsight, compared with kbnook (claude-code/opus-5.5)
+* **Creation**: [Graphiti (and Zep): temporal knowledge graph built from episodes by an LLM](/research/graphiti.md) - Research note on graphiti, compared with kbnook (claude-code/opus-5.5)
+* **Creation**: [git-mem: git-backed key/value memory MCP server with a cache and Go "code mode"](/research/git-mem.md) - Research note on git-mem, compared with kbnook (claude-code/opus-5.5)
+* **Creation**: [Engram: Go single-binary persistent memory for coding agents on SQLite + FTS5](/research/engram.md) - Research note on engram, compared with kbnook (claude-code/opus-5.5)
+* **Creation**: [cognee and cognee-mcp: knowledge graph plus vector memory with remember/recall/improve/forget](/research/cognee.md) - Research note on cognee, compared with kbnook (claude-code/opus-5.5)
+* **Creation**: [claude-mem: hook-captured session observations with progressive-disclosure search](/research/claude-mem.md) - Research note on claude-mem, compared with kbnook (claude-code/opus-5.5)
+* **Creation**: [Beads (bd): Dolt-backed dependency graph of issues as agent task memory](/research/beads.md) - Research note on beads, compared with kbnook (claude-code/opus-5.5)
+* **Creation**: [Basic Memory: local markdown knowledge graph served over MCP, with a SQLite index](/research/basic-memory.md) - Research note on basic-memory, compared with kbnook (claude-code/opus-5.5)
+* **Creation**: [agentmemory: hook-captured memory server on the iii engine with hybrid search](/research/agentmemory.md) - Research note on agentmemory, compared with kbnook (claude-code/opus-5.5)
+* **Creation**: [Agent memory landscape: nineteen projects compared with kbnook](/research/agent-memory-landscape.md) - Research note on agent-memory-landscape, compared with kbnook (claude-code/opus-5.5)
+* **Creation**: [adk-go-memory and Google ADK-Go memory.Service: session-derived memory for Go agents](/research/adk-go-memory.md) - Research note on adk-go-memory, compared with kbnook (claude-code/opus-5.5)
+* **Creation**: [A-MEM: Zettelkasten-style agentic memory with LLM-evolved notes and links](/research/a-mem.md) - Research note on a-mem, compared with kbnook (claude-code/opus-5.5)
+
+## 2026-12-24
+* **Update**: [Shape the surface for 2026 clients and add a search index only past a measured threshold](/adr/0010-shape-the-surface-for-2026-clients-and-add-a-search-index.md) - items 1.1 to 1.3 built (claude-code/opus-5.5)
+* **Update**: [Shape the surface for 2026 clients and add a search index only past a measured threshold](/adr/0010-shape-the-surface-for-2026-clients-and-add-a-search-index.md) - how the resource stays in step (claude-code/opus-5.5)
+* **Update**: [Close five gaps found by comparing kbnook with kbdb](/adr/0009-close-five-gaps-found-by-comparing-kbnook-with-kbdb.md) - item 1 built (claude-code/opus-5.5)
+* **Update**: [Keep the MCP surface to ten tools](/adr/0005-keep-the-mcp-surface-to-ten-tools.md) - resources added by ADR 10 (claude-code/opus-5.5)
+* **Update**: [kbnook architecture](/architecture.md) - describe the note resource and the capture policy (claude-code/opus-5.5)
+* **Update**: [kbnook architecture](/architecture.md) - resources (claude-code/opus-5.5)
+* **Update**: [Shape the surface for 2026 clients and add a search index only past a measured threshold](/adr/0010-shape-the-surface-for-2026-clients-and-add-a-search-index.md) - status accepted: accepted by the maintainer (claude-code/opus-5.5)
+* **Creation**: [Shape the surface for 2026 clients and add a search index only past a measured threshold](/adr/0010-shape-the-surface-for-2026-clients-and-add-a-search-index.md) (claude-code/opus-5.5)
+
 ## 2026-12-20
 * **Update**: [kbnook architecture](/architecture.md) - search covers several notebooks (claude-code/fable-5.2)
 * **Update**: [Keep the MCP surface to ten tools](/adr/0005-keep-the-mcp-surface-to-ten-tools.md) - cross-notebook search added by ADR 9 item 5 (claude-code/fable-5.2)

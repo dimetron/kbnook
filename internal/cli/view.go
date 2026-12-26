@@ -97,6 +97,7 @@ type readView struct {
 	noteView
 	Body           string            `json:"body"`
 	TotalBytes     int               `json:"total_bytes"`
+	Truncated      bool              `json:"truncated"` // always false: a command reads a note whole (ADR 8)
 	Extra          map[string]string `json:"extra,omitempty"`
 	Links          []linkView        `json:"links"`
 	LinksTotal     int               `json:"links_total"`

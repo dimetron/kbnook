@@ -80,15 +80,16 @@ func (s *S3) Get(ctx context.Context, key string) ([]byte, string, error) {
 		return nil, "", fmt.Errorf("get %q: %w", key, err)
 	}
 	defer obj.Close() // read-only; a close error loses nothing
-	data, err := io.ReadAll(obj)
+	// Stat makes the request, so a missing object shows here, before the body.
+	var data []byte
+	info, err := obj.Stat()
+	if err == nil {
+		data, err = io.ReadAll(obj)
+	}
 	if err != nil {
 		if minio.ToErrorResponse(err).StatusCode == http.StatusNotFound {
 			return nil, "", fmt.Errorf("get %q: %w", key, notebook.ErrNotFound)
 		}
-		return nil, "", fmt.Errorf("get %q: %w", key, err)
-	}
-	info, err := obj.Stat()
-	if err != nil {
 		return nil, "", fmt.Errorf("get %q: %w", key, err)
 	}
 	return data, info.ETag, nil
