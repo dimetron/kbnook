@@ -4,7 +4,7 @@ title: Close five gaps found by comparing kbnook with kbdb
 description: "We close five of these gaps, in this order, adding no MCP tool and no dependency."
 tags: [adr]
 status: stable
-generated: { by: claude-code/fable-5.2, at: 2026-12-20T23:10:39Z }
+generated: { by: claude-code/opus-5.5, at: 2026-12-24T02:49:16Z }
 adr_status: accepted
 ---
 
@@ -35,7 +35,7 @@ The constraints that decide what to take are already recorded: ten tools ([ADR 5
 
 We close five of these gaps, in this order, adding no MCP tool and no dependency. Each is built and released on its own.
 
-1. **Capture policy.** The server instructions and the `note_write`, `note_edit` and `note_search` descriptions say what a notebook is for in the same words: search before answering; an empty search result is a gap to investigate, not a fact; store decisions, corrections and what cost effort to find; do not store what the code or its docs already say, summaries of the conversation, guesses or secrets; fix a wrong note in place instead of writing a second one. The sentences live in one constant that every surface quotes, with a test that they do.
+1. **Capture policy.** *Built on 2026-12-24, as part of [ADR 10](/adr/0010-shape-the-surface-for-2026-clients-and-add-a-search-index.md).* The server instructions and the `note_write`, `note_edit` and `note_search` descriptions say what a notebook is for in the same words: search before answering; an empty search result is a gap to investigate, not a fact; store decisions, corrections and what cost effort to find; do not store what the code or its docs already say, summaries of the conversation, guesses or secrets; fix a wrong note in place instead of writing a second one. The sentences live in one constant that every surface quotes, with a test that they do.
 
 2. **Revision history.** A write, edit or delete keeps the content it replaces, under `history/<notebook>/<note-id>/<time>-<version>.md`, outside the bundle so the bundle stays plain OKF. The newest 20 revisions of a note are kept. `note_read` takes a `version` argument and returns the list of earlier revisions; a deleted note is still readable by version and is restored by writing it again. The command line gets `note history <id>`. This removes the one way an agent can destroy memory by mistake.
 

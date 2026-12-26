@@ -3,7 +3,7 @@ type: Reference
 title: kbnook architecture
 description: "How kbnook is put together: packages, data layout, request flow and limits."
 tags: [architecture]
-generated: { by: claude-code/fable-5.2, at: 2026-12-20T23:10:39Z }
+generated: { by: claude-code/opus-5.5, at: 2026-12-24T02:49:16Z }
 ---
 
 # Purpose
@@ -16,7 +16,7 @@ The decisions behind this design are the ADRs in [adr/](/adr/0001-record-archite
 
 ```
 cmd/kbnook           flags, environment, transport selection, wiring
-internal/mcpserver   the ten MCP tools: validate arguments, call the service, shape results and errors
+internal/mcpserver   the ten MCP tools and the note resource: validate arguments, call the service, shape results and errors
 internal/cli         the same ten operations as shell commands, for people and scripts
 internal/notebook    the domain: notebooks, notes, OKF encoding, index and log, search, ADRs
 internal/store       persistence: FS (local directory) and S3
@@ -65,6 +65,8 @@ stale_after: 2027-03-20T10:00:00Z
 5. The handler returns a typed result. A domain error becomes a tool error whose text tells the model what to do next; an unexpected error is logged once to stderr and reported generically.
 
 A shell command such as `kbnook note read <id>` skips step 1 and the protocol: `cli` parses the arguments, calls the same service operation and prints the result as text or, with `--json`, in the shape of the tool result ([ADR 8](/adr/0008-offer-every-tool-as-a-shell-command-too.md)).
+
+Every note is also a read-only MCP resource at `kbnook://<notebook>/<id>`, whose text is the body `note_read` returns by default: the first 32000 bytes, with a marker that points at `note_read` and an offset for the rest. Reading one never creates a notebook. `note_search` hits and the results of writes carry a resource link to each note they name, so a client can attach a note without another tool call ([ADR 10](/adr/0010-shape-the-surface-for-2026-clients-and-add-a-search-index.md)). The server instructions and the `note_write`, `note_edit` and `note_search` descriptions quote one capture policy: what to store, what not to, and to fix a wrong note in place.
 
 Notes link to each other with markdown links, and those links are the notebook's graph: `note_read` returns a note's links and backlinks, and `note_list` can filter to the notes that link to one ([ADR 7](/adr/0007-expose-the-link-graph-and-define-no-ontology.md)).
 
