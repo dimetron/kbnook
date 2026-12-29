@@ -239,6 +239,29 @@ func e2e(t *testing.T, data string) {
 		}
 	})
 
+	t.Run("check reports problems and exits nonzero", func(t *testing.T) {
+		// The check must see what separate processes wrote, and its exit code
+		// is what CI gates on.
+		kb.run("--notebook", "checked", "note", "write", "good", "--body", "Body.\n")
+		if _, err := kb.try("", "--notebook", "checked", "notebook", "check"); err != nil {
+			t.Fatalf("check on a clean notebook: %v", err)
+		}
+		kb.run("--notebook", "checked", "note", "write", "broken", "--body", "See [gone](/gone.md).\n")
+
+		out, err := kb.try("", "--notebook", "checked", "notebook", "check")
+		if err == nil {
+			t.Fatalf("check on a broken notebook succeeded, want a nonzero exit")
+		}
+		if !strings.Contains(out, "gone") {
+			t.Errorf("check output = %q, want the broken link named", out)
+		}
+		// --fix repairs the index the broken note created, and nothing else.
+		if out, err := kb.try("", "--notebook", "checked", "notebook", "check", "--fix"); err == nil {
+			t.Errorf("check --fix on a broken link succeeded; the link is not the server's to fix: %q", out)
+
+		}
+	})
+
 	t.Run("notebooks are separate", func(t *testing.T) {
 		kb.run("notebook", "create", "team", "--title", "Team")
 		kb.run("--notebook", "team", "note", "write", "handbook", "--body", "Shared xylophone policy.")

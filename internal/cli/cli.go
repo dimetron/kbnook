@@ -17,6 +17,11 @@ import (
 	"github.com/dimetron/kbnook/internal/notebook"
 )
 
+// ErrFoundProblems ends a check that found problems: the command has already
+// printed them, so the caller exits nonzero without reporting the failure a
+// second time.
+var ErrFoundProblems = errors.New("problems found")
+
 // Config is what the commands need from main.
 type Config struct {
 	// Open returns the service. It is called at most once, and only by
@@ -42,6 +47,7 @@ Commands:
 
   notebook list             list the notebooks
   notebook create <id>      create an empty notebook
+  notebook check            report broken links, bad frontmatter, gaps; --fix repairs the index
 
   note write <id>           create a note or replace an existing one
   note read <id>            print a note, its links and backlinks; "index" and "log" are special
@@ -83,7 +89,7 @@ func Run(ctx context.Context, cfg Config, args []string) error {
 	}
 
 	groups := map[string]map[string]func(context.Context, []string) error{
-		"notebook": {"list": a.notebookList, "create": a.notebookCreate},
+		"notebook": {"list": a.notebookList, "create": a.notebookCreate, "check": a.notebookCheck},
 		"note": {
 			"write": a.noteWrite, "read": a.noteRead, "edit": a.noteEdit,
 			"list": a.noteList, "search": a.noteSearch, "delete": a.noteDelete,

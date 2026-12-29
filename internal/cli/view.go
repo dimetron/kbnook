@@ -190,3 +190,25 @@ func printNotes(w io.Writer, notes []noteView) {
 func printSaved(w io.Writer, verb string, v noteView) {
 	fmt.Fprintf(w, "%s %s (version %s)\n", verb, v.ID, v.Version)
 }
+
+// problemView is one thing a check found, in the shape a person reads.
+type problemView struct {
+	Kind   string `json:"kind"`
+	NoteID string `json:"note_id,omitempty"`
+	Reason string `json:"reason"`
+}
+
+func viewProblems(problems []notebook.Problem) []problemView {
+	out := make([]problemView, len(problems))
+	for i, p := range problems {
+		out[i] = problemView{Kind: string(p.Kind), NoteID: p.NoteID, Reason: p.Reason}
+	}
+	return out
+}
+
+// checkView is what 'notebook check --json' prints.
+type checkView struct {
+	Notebook string        `json:"notebook"`
+	Problems []problemView `json:"problems"`
+	Total    int           `json:"total"`
+}

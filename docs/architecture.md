@@ -73,6 +73,8 @@ stale_after: 2027-03-20T10:00:00Z
 
 A shell command such as `kbnook note read <id>` skips step 1 and the protocol: `cli` parses the arguments, calls the same service operation and prints the result as text or, with `--json`, in the shape of the tool result ([ADR 8](/adr/0008-offer-every-tool-as-a-shell-command-too.md)).
 
+`kbnook notebook check` is a command with no tool (ADR 9, item 3). It reports frontmatter that does not parse, links to missing notes, ADR numbers that repeat or skip, supersession recorded one way only, notes past `stale_after`, and an index that does not match the notes; `--fix` regenerates the index. It exits nonzero when it finds anything, so CI can gate on it, and it is how a directory of markdown copied into a bundle is checked and indexed.
+
 Every note is also a read-only MCP resource at `kbnook://<notebook>/<id>`, whose text is the body `note_read` returns by default: the first 32000 bytes, with a marker that points at `note_read` and an offset for the rest. Reading one never creates a notebook. `note_search` hits and the results of writes carry a resource link to each note they name, so a client can attach a note without another tool call ([ADR 10](/adr/0010-shape-the-surface-for-2026-clients-and-add-a-search-index.md)). The server instructions and the `note_write`, `note_edit` and `note_search` descriptions quote one capture policy: what to store, what not to, and to fix a wrong note in place.
 
 Notes link to each other with markdown links, and those links are the notebook's graph: `note_read` returns a note's links and backlinks, and `note_list` can filter to the notes that link to one ([ADR 7](/adr/0007-expose-the-link-graph-and-define-no-ontology.md)).
