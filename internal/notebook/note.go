@@ -55,6 +55,10 @@ type Note struct {
 	// extra holds the frontmatter this package does not interpret, in
 	// document order, so that it survives a rewrite.
 	extra []field
+	// malformed reports that the document opened frontmatter and never
+	// closed it, which parseNote reads as a note whose body is the whole
+	// file. A check reports it; nothing else changes behaviour on it.
+	malformed bool
 	// links caches extractLinks for the stored content. It is set when a
 	// note is parsed from, or written to, the store.
 	links []NoteID
@@ -105,8 +109,12 @@ func (n *Note) setExtra(key, yaml string) {
 // body is the whole file.
 func parseNote(id NoteID, data []byte, version string) Note {
 	doc := strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(string(data))
-	fields, body, _ := splitFrontmatter(doc)
+	fields, body, ok := splitFrontmatter(doc)
 	n := Note{ID: id, Body: body, Version: version}
+	// A document that opens frontmatter and never closes it is read as a
+	// note whose body is the whole file, which is what a human dropping
+	// markdown into a bundle expects. It is still worth reporting.
+	n.malformed = !ok && strings.HasPrefix(doc, "---\n")
 	for _, f := range fields {
 		switch f.key {
 		case "type":

@@ -310,3 +310,59 @@ func TestNoteReadVersionUnknown(t *testing.T) {
 		t.Errorf("error = %v, want it to say there is no such revision", err)
 	}
 }
+
+func TestNotebookCheck(t *testing.T) {
+	sh := newShell(t)
+	sh.run("note", "write", "billing", "--body", "Billing retries, see [ada](/people/ada.md).\n")
+	sh.run("note", "write", "people/ada", "--body", "Ada owns billing.\n")
+
+	// A notebook the commands wrote checks clean, prints so, and succeeds.
+	if out := sh.run("notebook", "check"); !strings.Contains(out, "no problems") {
+		t.Errorf("notebook check on a clean notebook = %q", out)
+	}
+
+	// A broken link is found, named, and exits nonzero.
+	sh.run("note", "write", "broken", "--body", "See [gone](/gone.md).\n")
+	out, _, err := sh.try("", "notebook", "check")
+	if !errors.Is(err, cli.ErrFoundProblems) {
+		t.Fatalf("notebook check on a broken notebook = %v, want ErrFoundProblems", err)
+	}
+	if !strings.Contains(out, "gone") || !strings.Contains(out, "link") {
+		t.Errorf("check output = %q, want the broken link reported", out)
+	}
+
+	// --json carries the same findings the tool would report. The command
+	// exits nonzero for them, so the JSON is read off a try rather than run.
+	out, _, err = sh.try("", "notebook", "check", "--json")
+	if !errors.Is(err, cli.ErrFoundProblems) {
+		t.Fatalf("notebook check --json = %v, want ErrFoundProblems", err)
+	}
+	var v map[string]any
+	if err := json.Unmarshal([]byte(out), &v); err != nil {
+		t.Fatalf("notebook check --json printed %q: %v", out, err)
+	}
+	problems, _ := v["problems"].([]any)
+	if len(problems) == 0 || v["total"].(float64) == 0 {
+		t.Fatalf("check --json = %v, want the problems as structured fields", v)
+	}
+	first, _ := problems[0].(map[string]any)
+	if first["kind"] == "" || first["reason"] == "" {
+		t.Errorf("problem = %v, want a kind and a reason", first)
+	}
+}
+
+func TestNotebookCheckFixRepairsTheIndex(t *testing.T) {
+	sh := newShell(t)
+	sh.run("note", "write", "a", "--body", "body\n")
+	// Break the index the way a hand edit would.
+	index := filepath.Join(sh.dir, "bundles", "mine", "index.md")
+	if err := os.WriteFile(index, []byte("# stale\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out, _, err := sh.try("", "notebook", "check"); !errors.Is(err, cli.ErrFoundProblems) || !strings.Contains(out, "index") {
+		t.Fatalf("check before --fix: %q, %v; want the index reported", out, err)
+	}
+	if out := sh.run("notebook", "check", "--fix"); !strings.Contains(out, "no problems") {
+		t.Errorf("check --fix = %q, want the index repaired and nothing left", out)
+	}
+}

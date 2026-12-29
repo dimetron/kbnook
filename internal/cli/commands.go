@@ -71,6 +71,52 @@ func (a *app) notebookCreate(ctx context.Context, args []string) error {
 	return a.emit(f.json, viewNotebook(nb), func(w io.Writer) { fmt.Fprintf(w, "created notebook %s\n", nb.ID) })
 }
 
+func (a *app) notebookCheck(ctx context.Context, args []string) error {
+	f := a.flags("notebook check", "", "Report what is wrong with a notebook: frontmatter that does not parse,\nlinks to notes that do not exist, ADR numbers that repeat or skip,\nsupersession recorded one way only, notes past their stale_after, and an\nindex that does not match the notes. Exits nonzero when anything is found,\nso it can gate CI.\nWith --fix, regenerates the index first.", true)
+	fix := f.Bool("fix", false, "regenerate index.md from the notes before checking")
+	if _, err := f.parse(args, 0, 0); err != nil {
+		return err
+	}
+	svc, nb, err := a.open(ctx, f.notebook)
+	if err != nil {
+		return err
+	}
+	if *fix {
+		if err := svc.Fix(ctx, nb); err != nil {
+			return err
+		}
+	}
+	problems, err := svc.Check(ctx, nb)
+	if err != nil {
+		return err
+	}
+	out := checkView{Notebook: string(nb), Problems: viewProblems(problems), Total: len(problems)}
+	// A check that found nothing still prints, so a script cannot mistake a
+	// silent failure for a clean notebook.
+	err = a.emit(f.json, out, func(w io.Writer) {
+		if len(out.Problems) == 0 {
+			fmt.Fprintf(w, "%s: no problems\n", nb)
+			return
+		}
+		tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
+		for _, p := range out.Problems {
+			id := p.NoteID
+			if id == "" {
+				id = "-"
+			}
+			fmt.Fprintf(tw, "%s\t%s\t%s\n", p.Kind, id, p.Reason)
+		}
+		tw.Flush()
+	})
+	if err != nil {
+		return err
+	}
+	if len(problems) > 0 {
+		return ErrFoundProblems
+	}
+	return nil
+}
+
 func (a *app) noteWrite(ctx context.Context, args []string) error {
 	f := a.flags("note write", "<id>", "Create a note, or replace an existing one. On an existing note, anything you\nleave out keeps its current value.", true)
 	body := f.String("body", "", "markdown body")

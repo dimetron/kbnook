@@ -56,6 +56,23 @@ func (st ADRStatus) okf() Status {
 // ADRStatus returns the note's decision state, or "" if it is not an ADR.
 func (n Note) ADRStatus() ADRStatus { return ADRStatus(n.extraScalar("adr_status")) }
 
+// supersedes returns the decisions this one replaces, from the frontmatter
+// link list that adr_create writes.
+func (n Note) supersedes() []NoteID {
+	var ids []NoteID
+	for _, f := range n.extra {
+		if f.key != "supersedes" {
+			continue
+		}
+		for _, target := range f.list() {
+			if id, ok := noteIDFromLink(target); ok {
+				ids = append(ids, id)
+			}
+		}
+	}
+	return ids
+}
+
 // ADRParams describes a decision to record.
 type ADRParams struct {
 	Title        string
