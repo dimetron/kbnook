@@ -3,6 +3,7 @@ package store
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -74,7 +75,32 @@ func OpenS3(ctx context.Context, cfg S3Config) (*S3, error) {
 }
 
 // Get implements notebook.Store.
+//
+// A read takes two requests: a Stat, then the body, and the client
+// conditions the body on the ETag the Stat reported. Another writer that
+// replaces the object between the two makes the body read fail with 412.
+// That is a change, not a failure: Get starts again from a fresh Stat, so a
+// caller always gets one object's content and the version that content has,
+// even while the object is being replaced under it.
 func (s *S3) Get(ctx context.Context, key string) ([]byte, string, error) {
+	const attempts = 4
+	for attempt := 1; ; attempt++ {
+		data, version, err := s.get(ctx, key)
+		if err == nil || attempt == attempts || !replacedWhileReading(err) {
+			return data, version, err
+		}
+	}
+}
+
+// replacedWhileReading reports whether err is the 412 a body read gets when
+// the object changed after the Stat that preceded it.
+func replacedWhileReading(err error) bool {
+	var resp minio.ErrorResponse
+	return errors.As(err, &resp) && resp.StatusCode == http.StatusPreconditionFailed
+}
+
+// get reads key once: a Stat for the version, then the body.
+func (s *S3) get(ctx context.Context, key string) ([]byte, string, error) {
 	obj, err := s.client.GetObject(ctx, s.bucket, s.prefix+key, minio.GetObjectOptions{})
 	if err != nil {
 		return nil, "", fmt.Errorf("get %q: %w", key, err)
