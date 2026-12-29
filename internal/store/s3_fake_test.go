@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -188,5 +189,88 @@ func TestS3GetTruncatedBody(t *testing.T) {
 	if data, _, err := s.Get(ctx, "a.md"); err == nil || errors.Is(err, notebook.ErrNotFound) {
 		t.Errorf("Get of a truncated body = %q, %v; want a failure", data, err)
 
+	}
+}
+
+// replacedOnSecondRead answers the first GET (the Stat) with one ETag, then
+// the body read with the 412 the service returns when the object changed in
+// between: the race an ordinary Get meets while another writer replaces the
+// object. After the given number of 412s it answers normally.
+type replacedOnSecondRead struct {
+	mu     sync.Mutex
+	reads  int
+	races  int // how many body reads to fail with 412 first
+	body   string
+	etag   string
+	status int
+}
+
+func (f *replacedOnSecondRead) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if r.Method == http.MethodHead && r.URL.Query().Get("prefix") == "" && strings.Count(strings.Trim(r.URL.Path, "/"), "/") == 1 {
+		w.WriteHeader(http.StatusOK) // the bucket exists
+		return
+	}
+	io.Copy(io.Discard, r.Body)
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.WriteHeader(f.status)
+		return
+	}
+	f.reads++
+	// A GET with a Range is the body read that follows the Stat; the client
+	// conditions it on the ETag the Stat reported.
+	bodyRead := r.Header.Get("Range") != "" || r.Header.Get("If-Match") != ""
+	if bodyRead && f.races > 0 {
+		f.races--
+		w.Header().Set("Content-Type", "application/xml")
+		w.WriteHeader(http.StatusPreconditionFailed)
+		io.WriteString(w, `<?xml version="1.0"?><Error><Code>PreconditionFailed</Code><Message>At least one of the preconditions you specified did not hold.</Message></Error>`)
+		return
+	}
+	w.Header().Set("ETag", `"`+f.etag+`"`)
+	w.Header().Set("Content-Length", strconv.Itoa(len(f.body)))
+	w.Header().Set("Last-Modified", "Mon, 02 Jan 2006 15:04:05 GMT")
+	w.WriteHeader(http.StatusOK)
+	if r.Method == http.MethodGet {
+		io.WriteString(w, f.body)
+	}
+}
+
+// TestS3GetRetriesWhenTheObjectChangesMidRead holds the fix for the lost
+// log entries: a Get whose body read fails with 412 because another writer
+// replaced the object starts again, so the caller gets one object's content
+// and its version instead of an error that silently drops work.
+func TestS3GetRetriesWhenTheObjectChangesMidRead(t *testing.T) {
+	f := &replacedOnSecondRead{races: 2, body: "log entries\n", etag: "v9", status: http.StatusOK}
+	srv := httptest.NewServer(f)
+	defer srv.Close()
+	s, err := store.OpenS3(t.Context(), store.S3Config{Bucket: "bkt", Endpoint: srv.URL, Region: "us-east-1", AccessKey: "k", SecretKey: "s"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, version, err := s.Get(t.Context(), "bundles/n/log.md")
+	if err != nil {
+		t.Fatalf("Get after the object changed mid-read = %v, want a retry to succeed", err)
+	}
+	if string(data) != "log entries\n" || version != "v9" {
+		t.Errorf("Get = %q version %q, want the object's content and its ETag", data, version)
+	}
+	if f.reads < 3 {
+		t.Errorf("reads = %d, want the stat and body read retried after each 412", f.reads)
+	}
+}
+
+// A 412 that never clears is reported rather than retried forever.
+func TestS3GetGivesUpOnAPersistentPreconditionFailure(t *testing.T) {
+	f := &replacedOnSecondRead{races: 1000, body: "x", etag: "v1", status: http.StatusOK}
+	srv := httptest.NewServer(f)
+	defer srv.Close()
+	s, err := store.OpenS3(t.Context(), store.S3Config{Bucket: "bkt", Endpoint: srv.URL, Region: "us-east-1", AccessKey: "k", SecretKey: "s"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.Get(t.Context(), "a.md"); err == nil || !strings.Contains(err.Error(), `get "a.md"`) {
+		t.Errorf("Get on a persistent 412 = %v, want a failure naming the key", err)
 	}
 }
