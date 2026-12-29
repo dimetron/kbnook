@@ -49,6 +49,7 @@ Commands:
   note list                 list notes by prefix, type or tag, or the notes linking to one
   note search <query>       full-text search
   note delete <id>          delete a note
+  note history <id>         list the earlier versions of a note that are kept
 
   adr create <title>        record an architecture decision as the next numbered ADR
   adr update <adr> <status> change an ADR's status
@@ -86,6 +87,7 @@ func Run(ctx context.Context, cfg Config, args []string) error {
 		"note": {
 			"write": a.noteWrite, "read": a.noteRead, "edit": a.noteEdit,
 			"list": a.noteList, "search": a.noteSearch, "delete": a.noteDelete,
+			"history": a.noteHistory,
 		},
 		"adr": {"create": a.adrCreate, "update": a.adrUpdate},
 	}

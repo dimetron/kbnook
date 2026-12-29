@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -93,12 +94,38 @@ func viewLinks(links []notebook.Link) []linkView {
 	return out
 }
 
+// revisionView is one earlier version of a note, in the shape note_read
+// returns it.
+type revisionView struct {
+	Version  string `json:"version"`
+	Replaced string `json:"replaced_at"`
+}
+
+func viewRevisions(revs []notebook.Revision) []revisionView {
+	out := make([]revisionView, len(revs))
+	for i, r := range revs {
+		out[i] = revisionView{Version: r.Version, Replaced: r.At.UTC().Format(time.RFC3339)}
+	}
+	return out
+}
+
+// historyView is what 'note history --json' prints.
+type historyView struct {
+	Notebook       string         `json:"notebook"`
+	ID             string         `json:"id"`
+	Revisions      []revisionView `json:"revisions"`
+	RevisionsTotal int            `json:"revisions_total"`
+}
+
 type readView struct {
 	noteView
 	Body           string            `json:"body"`
 	TotalBytes     int               `json:"total_bytes"`
 	Truncated      bool              `json:"truncated"` // always false: a command reads a note whole (ADR 8)
 	Extra          map[string]string `json:"extra,omitempty"`
+	Historical     bool              `json:"historical,omitempty"`
+	Revisions      []revisionView    `json:"revisions"`
+	RevisionsTotal int               `json:"revisions_total"`
 	Links          []linkView        `json:"links"`
 	LinksTotal     int               `json:"links_total"`
 	Backlinks      []linkView        `json:"backlinks"`
@@ -124,6 +151,12 @@ func printNote(w io.Writer, v readView) {
 	field("Updated", updated)
 	field("Stale after", v.StaleAfter)
 	field("Version", v.Version)
+	if v.Historical {
+		field("Reading", "an earlier version, not the note's current content")
+	}
+	if v.RevisionsTotal > 0 {
+		field("Revisions", strconv.Itoa(v.RevisionsTotal)+" kept; 'kbnook note history' lists them")
+	}
 	field("Links", linkLine(v.Links))
 	field("Backlinks", linkLine(v.Backlinks))
 	fmt.Fprintln(w)

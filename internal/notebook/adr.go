@@ -166,17 +166,18 @@ func (s *Service) CreateADR(ctx context.Context, nb NotebookID, p ADRParams) (No
 		// Note IDs need no YAML quoting.
 		n.setExtra("supersedes", "["+strings.Join(links, ", ")+"]")
 	}
-	n, err = s.put(ctx, nb, n, Cond{Absent: true}, p.Actor)
+	n, err = s.put(ctx, nb, n, nil, Cond{Absent: true}, p.Actor)
 	if err != nil {
 		return Note{}, err
 	}
 	s.record(ctx, nb, "Creation", n, p.Summary, true)
 
 	for _, old := range superseded {
+		before := old
 		old.Status = StatusDeprecated
 		old.setExtra("adr_status", string(ADRSuperseded))
 		old.setExtra("superseded_by", n.ID.Link())
-		marked, err := s.put(ctx, nb, old, Cond{Version: old.Version}, p.Actor)
+		marked, err := s.put(ctx, nb, old, &before, Cond{Version: old.Version}, p.Actor)
 		if err != nil {
 			return Note{}, fmt.Errorf("%s was recorded, but marking %s superseded failed: %w", n.ID, old.ID, err)
 		}
@@ -257,9 +258,10 @@ func (s *Service) SetADRStatus(ctx context.Context, nb NotebookID, ref string, s
 		if n.ADRStatus() == ADRSuperseded {
 			return Note{}, invalid("status", "%s is superseded by %s and is closed; change the newer decision instead", n.ID, n.extraScalar("superseded_by"))
 		}
+		before := n
 		n.Status = status.okf()
 		n.setExtra("adr_status", string(status))
-		n, err = s.put(ctx, nb, n, Cond{Version: n.Version}, c.Actor)
+		n, err = s.put(ctx, nb, n, &before, Cond{Version: n.Version}, c.Actor)
 		if errors.Is(err, ErrConflict) && attempt < writeAttempts {
 			continue
 		}

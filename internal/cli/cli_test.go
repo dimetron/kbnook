@@ -254,3 +254,59 @@ func TestHelpAndVersionNeedNoStorage(t *testing.T) {
 		t.Errorf("help and version opened the store %d times", sh.opens)
 	}
 }
+
+func TestNoteHistoryAndVersionRead(t *testing.T) {
+	sh := newShell(t)
+	sh.run("note", "write", "runbook", "--body", "Roll back with kubectl.\n")
+	sh.run("note", "write", "runbook", "--body", "Roll back with the pipeline.\n")
+
+	// history lists the replaced content, with when it was replaced.
+	if out := sh.run("note", "history", "runbook"); !strings.Contains(out, "replaced") {
+		t.Errorf("note history output = %q, want the revision and when it was replaced", out)
+	}
+	revs := sh.json("note", "history", "runbook")["revisions"].([]any)
+	if len(revs) != 1 {
+		t.Fatalf("revisions = %v, want one", revs)
+	}
+	version := revs[0].(map[string]any)["version"].(string)
+
+	// Reading that version returns the old body and says it is history.
+	old := sh.json("note", "read", "runbook", "--version", version)
+	if old["body"] != "Roll back with kubectl.\n" {
+		t.Errorf("body of the revision = %q, want the replaced body", old["body"])
+	}
+	if old["historical"] != true || old["revisions_total"].(float64) != 1 {
+		t.Errorf("historical = %v, revisions_total = %v", old["historical"], old["revisions_total"])
+	}
+	// The note itself is unchanged by reading a revision.
+	if now := sh.run("note", "read", "runbook", "--raw"); now != "Roll back with the pipeline.\n" {
+		t.Errorf("note after reading a revision = %q", now)
+	}
+
+	// A note that never changed says so rather than printing an empty table.
+	if out := sh.run("note", "history", "untouched"); !strings.Contains(out, "no earlier versions") {
+		t.Errorf("note history on an unchanged note = %q", out)
+	}
+
+	// A delete keeps the content, so a deleted note is still readable by
+	// version and its history outlives it.
+	sh.run("note", "delete", "runbook")
+	if _, _, err := sh.try("", "note", "read", "runbook"); err == nil {
+		t.Error("reading a deleted note succeeded, want an error pointing at note history")
+	}
+	if old := sh.json("note", "read", "runbook", "--version", version); old["body"] != "Roll back with kubectl.\n" {
+		t.Errorf("revision of a deleted note = %q, want the body it had", old["body"])
+	}
+}
+
+func TestNoteReadVersionUnknown(t *testing.T) {
+	sh := newShell(t)
+	sh.run("note", "write", "a", "--body", "one\n")
+	_, _, err := sh.try("", "note", "read", "a", "--version", "nope")
+	if err == nil {
+		t.Fatal("reading an unknown version succeeded, want an error")
+	}
+	if !strings.Contains(err.Error(), "revision") {
+		t.Errorf("error = %v, want it to say there is no such revision", err)
+	}
+}

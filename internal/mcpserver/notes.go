@@ -2,6 +2,9 @@ package mcpserver
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -27,6 +30,7 @@ func (h *handlers) registerNotes(s *mcp.Server) {
 		Description: "Read one note: its metadata, its markdown body, and its place in the notebook's graph. " +
 			"links are the notes it points at (missing=true where the target is not written yet) and backlinks are the notes that point at it; follow them to find related knowledge that a search by words would miss. " +
 			"The IDs \"index\" and \"log\" are special: \"index\" is the notebook's table of contents (every note with its description) and \"log\" is its change history, newest first. " +
+			"Every result lists revisions: the earlier versions of the note that the server keeps, newest first. Pass one of their versions as version to read what the note said then, which also works for a note that was deleted; pass that content back to note_write to restore it. " +
 			"Bodies longer than max_bytes are cut; the result then has truncated=true and next_offset to continue from.",
 		Annotations: readOnly("Read note"),
 	}, h.noteRead)
@@ -64,7 +68,7 @@ func (h *handlers) registerNotes(s *mcp.Server) {
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "note_delete",
-		Description: "Delete a note permanently. The deletion is recorded in the notebook's log, but the content is gone. " +
+		Description: "Delete a note. The deletion is recorded in the notebook's log and the content is kept as a revision, which note_read's version argument can still return; the note itself stops appearing in lists and searches. " +
 			"For knowledge that is merely outdated, prefer note_write with status \"deprecated\", which keeps links and history intact.",
 		Annotations: destructive("Delete note", true),
 	}, h.noteDelete)
@@ -170,8 +174,17 @@ const (
 type noteReadInput struct {
 	Notebook string `json:"notebook,omitempty" jsonschema:"notebook ID; defaults to your own notebook"`
 	ID       string `json:"id" jsonschema:"note ID from note_list, note_search or a link; or index or log"`
+	Version  string `json:"version,omitempty" jsonschema:"read this earlier version of the note instead of the current one: take it from a revision in an earlier result. Works for a deleted note too"`
 	Offset   int    `json:"offset,omitempty" jsonschema:"byte offset into the body to start from; use next_offset from a truncated read; default 0"`
 	MaxBytes int    `json:"max_bytes,omitempty" jsonschema:"max bytes of body to return, default 32000, max 200000"`
+}
+
+// revisionInfo is one earlier version of the note: what the note said before
+// a change replaced that content. The list is taken from the stored keys, so
+// it costs no body reads; read one with version to see what it said.
+type revisionInfo struct {
+	Version  string `json:"version" jsonschema:"the version of this earlier content; pass it as version to note_read to read what the note said then"`
+	Replaced string `json:"replaced_at" jsonschema:"RFC 3339 time this content was replaced by a newer version"`
 }
 
 type noteReadOutput struct {
@@ -181,6 +194,13 @@ type noteReadOutput struct {
 	Truncated  bool              `json:"truncated" jsonschema:"true if the body continues past what was returned"`
 	NextOffset int               `json:"next_offset,omitempty" jsonschema:"when truncated: pass as offset to read on"`
 	Extra      map[string]string `json:"extra,omitempty" jsonschema:"other OKF frontmatter of the note as raw YAML, e.g. sources, verified, supersedes"`
+
+	// Historical is true when the body is an earlier version of the note,
+	// asked for with version, and not the content the note holds now.
+	Historical bool `json:"historical,omitempty" jsonschema:"true when this is an earlier version of the note, read with version; the other fields describe that version too"`
+
+	Revisions      []revisionInfo `json:"revisions" jsonschema:"earlier versions still kept, newest first, at most 20; empty on a note that never changed. Read one with version"`
+	RevisionsTotal int            `json:"revisions_total" jsonschema:"number of earlier versions kept"`
 
 	Links          []linkInfo `json:"links" jsonschema:"notes this note links to, sorted by ID, at most 50"`
 	LinksTotal     int        `json:"links_total" jsonschema:"number of notes this note links to"`
@@ -218,10 +238,21 @@ func (h *handlers) noteRead(ctx context.Context, _ *mcp.CallToolRequest, in note
 	if err != nil {
 		return fail(err)
 	}
-	n, err := h.svc.Note(ctx, nb, id)
+	revs, err := h.svc.Revisions(ctx, nb, id)
 	if err != nil {
 		return fail(err)
 	}
+	var n notebook.Note
+	if in.Version != "" {
+		// An earlier version is readable whether or not the note still
+		// exists, so a deleted note can still be restored.
+		if n, err = h.svc.Revision(ctx, nb, id, in.Version); err != nil {
+			return nil, noteReadOutput{}, h.revisionError(id, in.Version, revs, err)
+		}
+	} else if n, err = h.svc.Note(ctx, nb, id); err != nil {
+		return nil, noteReadOutput{}, h.noteReadError(ctx, id, revs, err)
+	}
+	historical := in.Version != ""
 	if in.Offset < 0 || in.Offset > len(n.Body) {
 		return fail(&notebook.ValidationError{Field: "offset", Reason: "is outside the body; use 0 or a next_offset returned by note_read"})
 	}
@@ -233,12 +264,21 @@ func (h *handlers) noteRead(ctx context.Context, _ *mcp.CallToolRequest, in note
 
 	start, end := cutBody(n.Body, in.Offset, limit)
 	out := noteReadOutput{
-		noteInfo:   infoOf(nb, n),
-		Body:       n.Body[start:end],
-		TotalBytes: len(n.Body),
-		Extra:      n.Extra(),
-		Links:      []linkInfo{},
-		Backlinks:  []linkInfo{},
+		noteInfo:       infoOf(nb, n),
+		Body:           n.Body[start:end],
+		TotalBytes:     len(n.Body),
+		Extra:          n.Extra(),
+		Historical:     historical,
+		Revisions:      []revisionInfo{},
+		RevisionsTotal: len(revs),
+		Links:          []linkInfo{},
+		Backlinks:      []linkInfo{},
+	}
+	for _, r := range revs {
+		out.Revisions = append(out.Revisions, revisionInfo{
+			Version:  r.Version,
+			Replaced: r.At.UTC().Format(time.RFC3339),
+		})
 	}
 	if !id.Reserved() { // the index and the log are not part of the graph
 		links, backlinks, err := h.svc.Graph(ctx, nb, n)
@@ -262,6 +302,33 @@ type noteEditInput struct {
 	NewText    string `json:"new_text,omitempty" jsonschema:"replacement text, or the text to append; omit together with a given old_text to delete that text"`
 	ReplaceAll bool   `json:"replace_all,omitempty" jsonschema:"replace every occurrence of old_text instead of requiring exactly one; default false"`
 	Summary    string `json:"summary,omitempty" jsonschema:"one line for the notebook log saying what changed and why"`
+}
+
+// noteReadError reports why a note could not be read. A deleted note whose
+// revisions are still kept says so: its content is one version argument away
+// and can be restored, so the model must not conclude it is lost.
+func (h *handlers) noteReadError(ctx context.Context, id notebook.NoteID, revs []notebook.Revision, err error) error {
+	if errors.Is(err, notebook.ErrNotFound) && len(revs) > 0 {
+		return fmt.Errorf("note %q was deleted, but %d earlier version(s) are still kept: call note_read with id %q and version %q to read the last one, and note_write that content to restore the note",
+			id, len(revs), id, revs[0].Version)
+	}
+	return h.toolError(ctx, "note_read", err)
+}
+
+// revisionError reports an unknown version, naming the ones that exist so
+// the model can retry with a real one instead of guessing.
+func (h *handlers) revisionError(id notebook.NoteID, version string, revs []notebook.Revision, err error) error {
+	if !errors.Is(err, notebook.ErrNotFound) {
+		return err
+	}
+	if len(revs) == 0 {
+		return fmt.Errorf("note %q has no kept earlier versions; call note_read without version for its current content", id)
+	}
+	known := make([]string, len(revs))
+	for i, r := range revs {
+		known[i] = r.Version
+	}
+	return fmt.Errorf("note %q has no revision %q; the versions kept are %s", id, version, strings.Join(known, ", "))
 }
 
 func (h *handlers) noteEdit(ctx context.Context, req *mcp.CallToolRequest, in noteEditInput) (*mcp.CallToolResult, noteInfo, error) {
