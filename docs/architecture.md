@@ -36,7 +36,14 @@ bundles/<notebook>/                 one OKF bundle per notebook
   <note-id>.md                      a note: OKF frontmatter and a markdown body
   adr/NNNN-<slug>.md                architecture decision records
 claims/<notebook>/adr/NNNN          an ADR number, claimed with a create-only write before the ADR is written
+history/<notebook>/<note-id>/       the content a note had before each change, one file per version
+  <time>-<version>.md               at most 20 per note, oldest deleted first
 ```
+
+History sits beside the bundles, not inside one, so a notebook stays a plain
+OKF bundle. A write, edit or delete stores the content it replaces there
+before the change lands; a note that was deleted is still readable by version
+and is restored by writing that content again ([ADR 9](/adr/0009-close-five-gaps-found-by-comparing-kbnook-with-kbdb.md), item 2).
 
 Several processes can share one store: servers on a bucket, or a server and commands on a directory. Every change is a conditional write, which S3 checks itself and `store.FS` makes atomic between processes with a lock file (`.lock`) in the directory. A refused write is retried or reported as a conflict. `cmd/kbnook/e2e_test.go` runs the built binary as concurrent processes against a directory and against RustFS to hold this.
 
@@ -66,9 +73,13 @@ stale_after: 2027-03-20T10:00:00Z
 
 A shell command such as `kbnook note read <id>` skips step 1 and the protocol: `cli` parses the arguments, calls the same service operation and prints the result as text or, with `--json`, in the shape of the tool result ([ADR 8](/adr/0008-offer-every-tool-as-a-shell-command-too.md)).
 
+`kbnook notebook check` is a command with no tool (ADR 9, item 3). It reports frontmatter that does not parse, links to missing notes, ADR numbers that repeat or skip, supersession recorded one way only, notes past `stale_after`, and an index that does not match the notes; `--fix` regenerates the index. It exits nonzero when it finds anything, so CI can gate on it, and it is how a directory of markdown copied into a bundle is checked and indexed.
+
 Every note is also a read-only MCP resource at `kbnook://<notebook>/<id>`, whose text is the body `note_read` returns by default: the first 32000 bytes, with a marker that points at `note_read` and an offset for the rest. Reading one never creates a notebook. `note_search` hits and the results of writes carry a resource link to each note they name, so a client can attach a note without another tool call ([ADR 10](/adr/0010-shape-the-surface-for-2026-clients-and-add-a-search-index.md)). The server instructions and the `note_write`, `note_edit` and `note_search` descriptions quote one capture policy: what to store, what not to, and to fix a wrong note in place.
 
 Notes link to each other with markdown links, and those links are the notebook's graph: `note_read` returns a note's links and backlinks, and `note_list` can filter to the notes that link to one ([ADR 7](/adr/0007-expose-the-link-graph-and-define-no-ontology.md)).
+
+`note_read` also lists the earlier versions of a note that are kept, newest first, and takes a `version` that reads one back. The list comes from the stored keys alone, so it costs no body reads; reading a version returns that content with `historical: true`, and works for a deleted note, whose content is then restored by writing it back. `note history <id>` lists the same revisions from a shell.
 
 Listing, search and the graph load the notebook through `Service.load`: one `List` of the bundle, then a fetch of only the notes whose version differs from the copy in memory ([ADR 4](/adr/0004-search-lexically-in-memory-without-embeddings.md)).
 

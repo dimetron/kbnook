@@ -274,7 +274,11 @@ func (s *Service) WriteNote(ctx context.Context, nb NotebookID, p WriteParams) (
 			n.Status = *p.Status
 		}
 
-		n, err = s.put(ctx, nb, n, cond, p.Actor)
+		var prev *Note
+		if !created {
+			prev = &before
+		}
+		n, err = s.put(ctx, nb, n, prev, cond, p.Actor)
 		if errors.Is(err, ErrConflict) && p.IfVersion == "" && !p.CreateOnly && attempt < writeAttempts {
 			continue // someone else wrote in between; redo the merge
 		}
@@ -292,7 +296,15 @@ func (s *Service) WriteNote(ctx context.Context, nb NotebookID, p WriteParams) (
 }
 
 // put stamps and stores a note.
-func (s *Service) put(ctx context.Context, nb NotebookID, n Note, cond Cond, actor string) (Note, error) {
+// put stamps and stores a note. prev is the note this write replaces, or nil
+// when the note is new: its content is archived first, so a change can be
+// undone. Archiving before the write means a failure loses no memory.
+func (s *Service) put(ctx context.Context, nb NotebookID, n Note, prev *Note, cond Cond, actor string) (Note, error) {
+	if prev != nil {
+		if err := s.archive(ctx, nb, *prev); err != nil {
+			return Note{}, err
+		}
+	}
 	n.GeneratedBy = actor
 	n.Updated = s.now().UTC().Truncate(time.Second)
 	version, err := s.store.Put(ctx, noteKey(nb, n.ID), n.format(), cond)
@@ -338,13 +350,14 @@ func (s *Service) EditNote(ctx context.Context, nb NotebookID, p EditParams) (No
 		if err != nil {
 			return Note{}, err
 		}
+		before := n
 		if n.Body, err = applyEdit(n.Body, p); err != nil {
 			return Note{}, err
 		}
 		if len(n.Body) > MaxBodyBytes {
 			return Note{}, invalid("new_text", "would grow the note past %d bytes; start a new note", MaxBodyBytes)
 		}
-		n, err = s.put(ctx, nb, n, Cond{Version: n.Version}, p.Actor)
+		n, err = s.put(ctx, nb, n, &before, Cond{Version: n.Version}, p.Actor)
 		if errors.Is(err, ErrConflict) && attempt < writeAttempts {
 			continue // the edit is relative, so it is safe to reapply
 		}
@@ -382,6 +395,9 @@ func (s *Service) DeleteNote(ctx context.Context, nb NotebookID, id NoteID, c Ch
 	}
 	n, err := s.note(ctx, nb, id)
 	if err != nil {
+		return err
+	}
+	if err := s.archive(ctx, nb, n); err != nil {
 		return err
 	}
 	if err := s.store.Delete(ctx, noteKey(nb, id)); err != nil {

@@ -40,6 +40,11 @@ func main() {
 		if errors.Is(err, flag.ErrHelp) {
 			return
 		}
+		if errors.Is(err, cli.ErrFoundProblems) {
+			// The command printed what it found; exiting nonzero is the
+			// whole signal, and repeating it would be noise in a CI log.
+			os.Exit(1)
+		}
 		fmt.Fprintln(os.Stderr, "kbnook:", err)
 		os.Exit(1)
 	}

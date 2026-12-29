@@ -5,6 +5,7 @@ import (
 	"path"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // ValidationError reports an argument the domain rejected. Field names the
@@ -85,10 +86,31 @@ func (id NoteID) Link() string { return "/" + string(id) + ".md" }
 const (
 	notebookPrefix = "notebooks/"
 	bundlePrefix   = "bundles/"
+	// historyPrefix sits beside the bundles for the same reason: a replaced
+	// note is not part of today's notebook, and the bundle stays plain OKF.
+	historyPrefix = "history/"
 )
 
 func notebookKey(nb NotebookID) string { return notebookPrefix + string(nb) + ".json" }
 func bundleKey(nb NotebookID) string   { return bundlePrefix + string(nb) + "/" }
+
+// historyKey is where the content a note had before a change is kept:
+// under the note's own ID, named by the time it was replaced and the version
+// that content had. The timestamp sorts the revisions by age, so it keeps
+// sub-second precision: two changes in the same second must still order.
+func historyKey(nb NotebookID, id NoteID, at time.Time, version string) string {
+	return historyPrefix + string(nb) + "/" + string(id) + "/" + at.UTC().Format(historyTime) + "-" + version + ".md"
+}
+
+// historyTime is the sortable form of a revision's timestamp in its key. It
+// keeps nanoseconds, which sort as fixed-width digits, and holds no character
+// a filesystem rejects.
+const historyTime = "20060102T150405.000000000Z"
+
+// historyPrefixOf is the key prefix of one note's revisions.
+func historyPrefixOf(nb NotebookID, id NoteID) string {
+	return historyPrefix + string(nb) + "/" + string(id) + "/"
+}
 
 // adrNumberKey is where an ADR number is claimed before the ADR is written.
 // It lies outside the bundle, which holds only OKF documents.

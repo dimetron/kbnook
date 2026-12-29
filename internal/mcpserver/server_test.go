@@ -167,8 +167,11 @@ func TestNoteLifecycleOverMCP(t *testing.T) {
 	}
 
 	call(t, cs, "note_delete", args{"id": "projects/kbnook", "summary": "done"})
-	if msg := callErr(t, cs, "note_read", args{"id": "projects/kbnook"}); !strings.Contains(msg, "not found") || !strings.Contains(msg, "note_search") {
-		t.Errorf("reading a deleted note: %q; want not found and a pointer to note_search", msg)
+	// The deletion keeps the content as a revision, so reading the deleted
+	// note says how to get it back instead of only that it is gone.
+	msg := callErr(t, cs, "note_read", args{"id": "projects/kbnook"})
+	if !strings.Contains(msg, "deleted") || !strings.Contains(msg, "version") {
+		t.Errorf("reading a deleted note: %q; want a message naming the kept revision", msg)
 	}
 	if log := call(t, cs, "note_read", args{"id": "log"})["body"].(string); !strings.Contains(log, "**Deletion**: [KBnoOK](/projects/kbnook.md) - done (test-agent/1.2)") {
 		t.Errorf("log does not record the deletion:\n%s", log)

@@ -115,6 +115,17 @@ func (b *binary) run(args ...string) string {
 	return out
 }
 
+// json runs a command with --json and decodes the object it printed.
+func (b *binary) json(args ...string) map[string]any {
+	b.t.Helper()
+	out := b.run(append(args, "--json")...)
+	var v map[string]any
+	if err := json.Unmarshal([]byte(out), &v); err != nil {
+		b.t.Fatalf("kbnook %s --json printed %q: %v", strings.Join(args, " "), out, err)
+	}
+	return v
+}
+
 // serve starts the HTTP server on a free port and returns its base URL.
 func (b *binary) serve() string {
 	b.t.Helper()
@@ -209,6 +220,45 @@ func e2e(t *testing.T, data string) {
 		}
 		if _, err := kb.try("", "note", "read", "people/ada"); err == nil || !strings.Contains(err.Error(), "not found") {
 			t.Errorf("reading a deleted note: %v, want not found and a failing exit", err)
+		}
+	})
+
+	t.Run("history survives a separate process", func(t *testing.T) {
+		// Each command is its own process, so this is what holds between
+		// them: the revision written by one is readable by the next.
+		kb.run("note", "write", "hist", "--body", "first body\n")
+		first := kb.json("note", "read", "hist")["version"].(string)
+		kb.run("note", "write", "hist", "--body", "second body\n")
+
+		if got := kb.run("note", "read", "hist", "--version", first, "--raw"); got != "first body\n" {
+			t.Errorf("reading a revision from another process = %q, want the replaced body", got)
+		}
+		kb.run("note", "delete", "hist")
+		if got := kb.run("note", "read", "hist", "--version", first, "--raw"); got != "first body\n" {
+			t.Errorf("reading a deleted note's revision from another process = %q", got)
+		}
+	})
+
+	t.Run("check reports problems and exits nonzero", func(t *testing.T) {
+		// The check must see what separate processes wrote, and its exit code
+		// is what CI gates on.
+		kb.run("--notebook", "checked", "note", "write", "good", "--body", "Body.\n")
+		if _, err := kb.try("", "--notebook", "checked", "notebook", "check"); err != nil {
+			t.Fatalf("check on a clean notebook: %v", err)
+		}
+		kb.run("--notebook", "checked", "note", "write", "broken", "--body", "See [gone](/gone.md).\n")
+
+		out, err := kb.try("", "--notebook", "checked", "notebook", "check")
+		if err == nil {
+			t.Fatalf("check on a broken notebook succeeded, want a nonzero exit")
+		}
+		if !strings.Contains(out, "gone") {
+			t.Errorf("check output = %q, want the broken link named", out)
+		}
+		// --fix repairs the index the broken note created, and nothing else.
+		if out, err := kb.try("", "--notebook", "checked", "notebook", "check", "--fix"); err == nil {
+			t.Errorf("check --fix on a broken link succeeded; the link is not the server's to fix: %q", out)
+
 		}
 	})
 

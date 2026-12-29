@@ -68,6 +68,8 @@ func TestToolsAndCommandsAgree(t *testing.T) {
 			[]string{"note", "list", "--type", "ADR"}},
 		{"note_list", map[string]any{"linked_to": "adr/0001-use-plain-files"},
 			[]string{"note", "list", "--linked-to", "adr/0001-use-plain-files"}},
+		{"note_read", map[string]any{"id": "services/gateway"},
+			[]string{"note", "read", "services/gateway"}},
 		{"note_delete", map[string]any{"id": "services/gateway-notes", "summary": "merged"},
 			[]string{"note", "delete", "services/gateway-notes", "--summary", "merged"}},
 	}
@@ -84,7 +86,7 @@ func TestToolsAndCommandsAgree(t *testing.T) {
 
 // volatile are fields whose values depend on the time of the call or on
 // who made it, which differ between the two runs by design.
-var volatile = map[string]bool{"version": true, "updated_at": true, "updated_by": true, "created_at": true, "stale_after": true}
+var volatile = map[string]bool{"version": true, "updated_at": true, "updated_by": true, "created_at": true, "stale_after": true, "replaced_at": true}
 
 // mask replaces volatile values so results compare by shape and content.
 // The log's body names the actor and is masked whole.

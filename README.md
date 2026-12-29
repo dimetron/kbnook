@@ -74,7 +74,7 @@ Two agents that should share memory use the same notebook name. Shared knowledge
 | `notebook_list` | List notebooks and report which one is the caller's own. |
 | `notebook_create` | Create a shared notebook. |
 | `note_write` | Create or replace a note. Omitted fields keep their value. Supports `if_version`, `create_only` and `stale_after`. On creation it returns `similar`: existing notes that may already say the same. |
-| `note_read` | Read a note, in parts if it is long, with its links and backlinks. `index` is the table of contents and `log` the change history. |
+| `note_read` | Read a note, in parts if it is long, with its links and backlinks. Lists the earlier versions it keeps; `version` reads one back, including for a deleted note. `index` is the table of contents and `log` the change history. |
 | `note_edit` | Replace exact text in a note, or append to it. |
 | `note_list` | List notes by ID prefix, type or tag, or the notes that link to a given note. |
 | `note_search` | Full-text search ranked with BM25F: hits with a score from 0 to 1, the terms that matched, a snippet and the byte range of the match. `notebooks` searches up to eight notebooks in one call. |
@@ -91,8 +91,11 @@ The same binary runs each tool as a shell command, with no MCP client: for looki
 ```sh
 kbnook note write ops/retry --body-file retry.md --tags ops     # or --body-file - for stdin
 kbnook note read ops/retry                                      # --raw prints only the body
+kbnook note history ops/retry                                   # earlier versions, newest first
+kbnook note read ops/retry --version 5f6e3231665136c8           # what it said then
 kbnook note search retry policy
 kbnook note search retry policy --notebooks default,team       # several notebooks at once
+kbnook notebook check --fix                                     # report problems, regenerate the index
 kbnook note list --prefix adr/
 kbnook adr create "Use plain files" --decision "We store notes as files." --status accepted
 kbnook --notebook team note list --json | jq -r '.notes[].id'
@@ -101,8 +104,10 @@ kbnook --notebook team note list --json | jq -r '.notes[].id'
 | Command | Tool it mirrors |
 |---|---|
 | `notebook list`, `notebook create <id>` | `notebook_list`, `notebook_create` |
+| `notebook check` | none; maintenance, and the way a copied-in bundle gets indexed |
 | `note write <id>`, `note read <id>`, `note edit <id>` | `note_write`, `note_read`, `note_edit` |
 | `note list`, `note search <query>`, `note delete <id>` | `note_list`, `note_search`, `note_delete` |
+| `note history <id>` | no tool; the earlier versions `note_read` lists |
 | `adr create <title>`, `adr update <adr> <status>` | `adr_create`, `adr_update` |
 | `serve` | the MCP server; also what `kbnook` does without a command |
 
@@ -138,6 +143,8 @@ Notebooks separate data, not users: anyone who can reach the server can name any
     log.md                       change history, newest first
     projects/kbnook.md
     adr/0001-use-okf.md
+  history/my-agent/projects/kbnook/
+    20261220T100000.000000000Z-5f6e3231665136c8.md   content a change replaced
 ```
 
 ```markdown

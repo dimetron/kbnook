@@ -243,7 +243,7 @@ func TestPutResetsWordCache(t *testing.T) {
 	}
 	changed := old // shares the filled cache, as a copy from the service's cache does
 	changed.Body = "Narwhals swim.\n"
-	got, err := svc.put(t.Context(), "nb", changed, Cond{}, "test/1")
+	got, err := svc.put(t.Context(), "nb", changed, nil, Cond{}, "test/1")
 	if err != nil {
 		t.Fatal(err)
 	}

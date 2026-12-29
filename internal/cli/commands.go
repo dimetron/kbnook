@@ -71,6 +71,52 @@ func (a *app) notebookCreate(ctx context.Context, args []string) error {
 	return a.emit(f.json, viewNotebook(nb), func(w io.Writer) { fmt.Fprintf(w, "created notebook %s\n", nb.ID) })
 }
 
+func (a *app) notebookCheck(ctx context.Context, args []string) error {
+	f := a.flags("notebook check", "", "Report what is wrong with a notebook: frontmatter that does not parse,\nlinks to notes that do not exist, ADR numbers that repeat or skip,\nsupersession recorded one way only, notes past their stale_after, and an\nindex that does not match the notes. Exits nonzero when anything is found,\nso it can gate CI.\nWith --fix, regenerates the index first.", true)
+	fix := f.Bool("fix", false, "regenerate index.md from the notes before checking")
+	if _, err := f.parse(args, 0, 0); err != nil {
+		return err
+	}
+	svc, nb, err := a.open(ctx, f.notebook)
+	if err != nil {
+		return err
+	}
+	if *fix {
+		if err := svc.Fix(ctx, nb); err != nil {
+			return err
+		}
+	}
+	problems, err := svc.Check(ctx, nb)
+	if err != nil {
+		return err
+	}
+	out := checkView{Notebook: string(nb), Problems: viewProblems(problems), Total: len(problems)}
+	// A check that found nothing still prints, so a script cannot mistake a
+	// silent failure for a clean notebook.
+	err = a.emit(f.json, out, func(w io.Writer) {
+		if len(out.Problems) == 0 {
+			fmt.Fprintf(w, "%s: no problems\n", nb)
+			return
+		}
+		tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
+		for _, p := range out.Problems {
+			id := p.NoteID
+			if id == "" {
+				id = "-"
+			}
+			fmt.Fprintf(tw, "%s\t%s\t%s\n", p.Kind, id, p.Reason)
+		}
+		tw.Flush()
+	})
+	if err != nil {
+		return err
+	}
+	if len(problems) > 0 {
+		return ErrFoundProblems
+	}
+	return nil
+}
+
 func (a *app) noteWrite(ctx context.Context, args []string) error {
 	f := a.flags("note write", "<id>", "Create a note, or replace an existing one. On an existing note, anything you\nleave out keeps its current value.", true)
 	body := f.String("body", "", "markdown body")
@@ -162,8 +208,9 @@ func (a *app) noteWrite(ctx context.Context, args []string) error {
 }
 
 func (a *app) noteRead(ctx context.Context, args []string) error {
-	f := a.flags("note read", "<id>", "Print a note: what it is, its links and backlinks, then its body.\nThe IDs index and log print the notebook's table of contents and change history.", true)
+	f := a.flags("note read", "<id>", "Print a note: what it is, its links and backlinks, then its body.\nThe IDs index and log print the notebook's table of contents and change history.\n--version reads an earlier version instead of the current one; note history lists them.", true)
 	raw := f.Bool("raw", false, "print only the body, e.g. to save it to a file")
+	version := f.String("version", "", "read this earlier version instead of the current one, from 'note history'")
 	pos, err := f.parse(args, 1, 1)
 	if err != nil {
 		return err
@@ -176,17 +223,31 @@ func (a *app) noteRead(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	n, err := svc.Note(ctx, nb, id)
+	revs, err := svc.Revisions(ctx, nb, id)
 	if err != nil {
 		return err
 	}
+	historical := *version != ""
+	var n notebook.Note
+	if historical {
+		// An earlier version is readable whether or not the note still
+		// exists, so a deleted note can still be restored.
+		if n, err = svc.Revision(ctx, nb, id, *version); err != nil {
+			return err
+		}
+	} else if n, err = svc.Note(ctx, nb, id); err != nil {
+		return err
+	}
 	out := readView{
-		noteView:   viewNote(nb, n),
-		Body:       n.Body,
-		TotalBytes: len(n.Body),
-		Extra:      n.Extra(),
-		Links:      []linkView{},
-		Backlinks:  []linkView{},
+		noteView:       viewNote(nb, n),
+		Body:           n.Body,
+		TotalBytes:     len(n.Body),
+		Extra:          n.Extra(),
+		Historical:     historical,
+		Revisions:      viewRevisions(revs),
+		RevisionsTotal: len(revs),
+		Links:          []linkView{},
+		Backlinks:      []linkView{},
 	}
 	if !id.Reserved() { // the index and the log are not part of the graph
 		links, backlinks, err := svc.Graph(ctx, nb, n)
@@ -202,6 +263,38 @@ func (a *app) noteRead(ctx context.Context, args []string) error {
 			return
 		}
 		printNote(w, out)
+	})
+}
+
+func (a *app) noteHistory(ctx context.Context, args []string) error {
+	f := a.flags("note history", "<id>", "List the earlier versions of a note that the server keeps, newest first.\nA change keeps the content it replaced, so nothing an agent writes is lost.\nRead one with 'note read <id> --version <version>'.", true)
+	pos, err := f.parse(args, 1, 1)
+	if err != nil {
+		return err
+	}
+	id, err := notebook.ParseNoteID(pos[0])
+	if err != nil {
+		return err
+	}
+	svc, nb, err := a.open(ctx, f.notebook)
+	if err != nil {
+		return err
+	}
+	revs, err := svc.Revisions(ctx, nb, id)
+	if err != nil {
+		return err
+	}
+	out := historyView{Notebook: string(nb), ID: string(id), Revisions: viewRevisions(revs), RevisionsTotal: len(revs)}
+	return a.emit(f.json, out, func(w io.Writer) {
+		if len(out.Revisions) == 0 {
+			fmt.Fprintf(w, "%s has no earlier versions\n", id)
+			return
+		}
+		tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
+		for _, r := range out.Revisions {
+			fmt.Fprintf(tw, "%s\treplaced %s\n", r.Version, r.Replaced)
+		}
+		tw.Flush()
 	})
 }
 
