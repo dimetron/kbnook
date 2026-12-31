@@ -89,3 +89,4 @@ In `.agents/skills/`:
 - `mcp-skills`: serving Agent Skills to clients over MCP (`skills/list`, `skills/get`, `skill://` resources).
 - `mcp-verify`: exercising the built server over stdio.
 - `ontology-pipeline`: building or repairing a notebook for a whole domain, starting from the questions it must answer.
+- `note-refine`: checking notes against the sources they name, and proposing cited edits for approval.
