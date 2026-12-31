@@ -76,3 +76,4 @@ In `.agents/skills/`:
 - `mcp-tool`: adding or changing a tool, resource or prompt.
 - `mcp-skills`: serving Agent Skills to clients over MCP (`skills/list`, `skills/get`, `skill://` resources).
 - `mcp-verify`: exercising the built server over stdio.
+- `note-refine`: checking notes against the sources they name, and proposing cited edits for approval.
