@@ -344,16 +344,29 @@ var functionWords = func() map[string]bool {
 
 // isFunctionWord reports whether a word of a query, as typed, is a function
 // word, alone or contracted (what's). One in capitals is not: it is a name
-// (IT, WHO).
+// (IT, WHO), also as a possessive (WHO's).
 func isFunctionWord(word string) bool {
 	word = strings.TrimFunc(word, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
-	if len(word) > 1 && word == strings.ToUpper(word) {
-		return false
-	}
 	if i := strings.IndexAny(word, "'’"); i > 0 {
 		word = word[:i]
 	}
+	if len(word) > 1 && word == strings.ToUpper(word) {
+		return false
+	}
 	return functionWords[strings.ToLower(word)]
+}
+
+// withoutPossessive returns a word of a query without the 's at its end, which
+// would make it a phrase that only the same possessive matches: a question
+// about Ada's role is about Ada.
+func withoutPossessive(word string) string {
+	trimmed := strings.TrimRightFunc(word, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	for _, ending := range []string{"'s", "’s", "'S", "’S"} {
+		if base, ok := strings.CutSuffix(trimmed, ending); ok {
+			return base
+		}
+	}
+	return word
 }
 
 // contentTerms returns the terms that say what a query is about: all but its
@@ -375,8 +388,8 @@ func contentTerms(terms []term) []term {
 // marking function words.
 func queryTerms(q string) []term {
 	var terms []term
-	add := func(text string, function bool) {
-		toks := tokenize(text)
+	add := func(text, words string, function bool) {
+		toks := tokenize(words)
 		if len(toks) == 0 {
 			return
 		}
@@ -397,11 +410,12 @@ func queryTerms(q string) []term {
 	}
 	for i, part := range strings.Split(q, `"`) {
 		if i%2 == 1 { // inside quotes
-			add(strings.Join(strings.Fields(part), " "), false)
+			phrase := strings.Join(strings.Fields(part), " ")
+			add(phrase, phrase, false)
 			continue
 		}
 		for _, word := range strings.Fields(part) {
-			add(word, isFunctionWord(word))
+			add(word, withoutPossessive(word), isFunctionWord(word))
 		}
 	}
 	return terms

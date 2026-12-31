@@ -386,6 +386,7 @@ func TestSearch(t *testing.T) {
 		}{
 			{"Who is it that owns the billing?", []string{"owns", "billing?"}},
 			{"what's billing", []string{"billing"}},
+			{"Billing's owns?", []string{"billing's", "owns?"}},        // a possessive finds the word itself
 			{`"the billing service"`, []string{"the billing service"}}, // quoted: as typed
 		} {
 			hits := search(tc.query)
@@ -398,7 +399,7 @@ func TestSearch(t *testing.T) {
 		svc, _ := newService(t)
 		write(t, svc, "it", "The IT department.\n")
 		write(t, svc, "who", "Work from the WHO.\n")
-		for query, want := range map[string]notebook.NoteID{"it": "it", "IT department": "it", "who": "who", "from the WHO": "who"} {
+		for query, want := range map[string]notebook.NoteID{"it": "it", "IT department": "it", "who": "who", "from the WHO": "who", "what is WHO's": "who", "what is IT’s": "it"} {
 			hits, _, err := svc.Search(ctx, nb, notebook.SearchParams{Query: query})
 			if err != nil || len(hits) == 0 || hits[0].Note.ID != want {
 				t.Errorf("Search(%q) = %v, err %v; want %s first", query, hitIDs(hits), err, want)
