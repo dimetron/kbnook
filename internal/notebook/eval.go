@@ -66,6 +66,9 @@ func (s *Service) Eval(ctx context.Context, nb NotebookID, questions []Question)
 
 	answers := make([]Answer, len(questions))
 	for i, q := range questions {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		terms := contentTerms(queryTerms(q.Query))
 		hits := bestFirst(find(nb, notes, terms, SearchParams{Query: q.Query}), terms)
 		hits = hits[:min(len(hits), EvalTop)]

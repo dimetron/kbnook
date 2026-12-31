@@ -2,6 +2,7 @@ package notebook_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 
@@ -9,15 +10,20 @@ import (
 	"github.com/dimetron/kbnook/internal/store"
 )
 
-// countingStore counts the listings of a store.
+// countingStore counts the listings of a store, and calls onList after each.
 type countingStore struct {
 	notebook.Store
-	lists int
+	lists  int
+	onList func()
 }
 
 func (s *countingStore) List(ctx context.Context, prefix string) ([]notebook.Object, error) {
 	s.lists++
-	return s.Store.List(ctx, prefix)
+	objects, err := s.Store.List(ctx, prefix)
+	if s.onList != nil {
+		s.onList()
+	}
+	return objects, err
 }
 
 func TestEvalReadsTheNotebookOnce(t *testing.T) {
@@ -60,5 +66,31 @@ func TestEvalReadsTheNotebookOnce(t *testing.T) {
 		if !slices.Equal(a.Found, hitIDs(hits)) || a.Weak != notebook.Weak(hits) {
 			t.Errorf("Eval(%q) found %v, weak %v; Search finds %v, weak %v", a.Query, a.Found, a.Weak, hitIDs(hits), notebook.Weak(hits))
 		}
+	}
+}
+
+func TestEvalStopsWhenCanceled(t *testing.T) {
+	fs, err := store.OpenFS(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := &countingStore{Store: fs}
+	svc := notebook.NewService(st)
+	if _, err := svc.CreateNotebook(t.Context(), nb, "Agent A", ""); err != nil {
+		t.Fatal(err)
+	}
+	write(t, svc, "tea", "Ada likes tea.\n")
+	questions := []notebook.Question{{Query: "tea", Want: []notebook.NoteID{"tea"}}}
+	if _, err := svc.Eval(t.Context(), nb, questions); err != nil { // fills the note cache
+		t.Fatal(err)
+	}
+
+	// Canceled once the notes are listed: nothing is left to read, so only
+	// Eval itself can notice.
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	st.onList = cancel
+	if answers, err := svc.Eval(ctx, nb, questions); !errors.Is(err, context.Canceled) {
+		t.Errorf("Eval canceled after reading the notebook = %v, %v; want context.Canceled", answers, err)
 	}
 }
