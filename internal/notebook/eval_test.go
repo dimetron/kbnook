@@ -43,7 +43,7 @@ var evalCorpora = []struct{ name, bundle string }{
 type evalTally struct {
 	queries, first, answered, answeredWeak, missedWeak int
 	none, noneWeak                                     int
-	secondTries, answeredByNow                         int // with one more search when the first is weak
+	secondTries, answeredByNow                         int // with one more search when the first is weak and missed
 	mrr                                                float64
 }
 
@@ -62,7 +62,7 @@ func (e *evalTally) add(o evalTally) {
 
 func (e evalTally) log(t *testing.T, label string) {
 	t.Helper()
-	t.Logf("%s: answered %d of %d, %d in first place, MRR %.2f; after a second try on %d weak ones %d; weak: %d/%d without an answer, %d/%d missed, %d/%d answered",
+	t.Logf("%s: answered %d of %d, %d in first place, MRR %.2f; after a second try on %d missed ones %d; weak: %d/%d without an answer, %d/%d missed, %d/%d answered",
 		label, e.answered, e.queries, e.first, e.mrr/float64(max(e.queries, 1)), e.secondTries, e.answeredByNow,
 		e.noneWeak, e.none, e.missedWeak, e.queries-e.answered, e.answeredWeak, e.answered)
 }
@@ -76,7 +76,6 @@ func tally(t *testing.T, svc *notebook.Service, queries []evalQuery, kinds ...st
 			continue
 		}
 		a := ask(t, svc, q.Question)
-		e.secondTries += count(a.Weak && len(q.Want) > 0)
 		if len(q.Want) == 0 {
 			e.none++
 			e.noneWeak += count(a.Weak)
@@ -92,6 +91,7 @@ func tally(t *testing.T, svc *notebook.Service, queries []evalQuery, kinds ...st
 		case a.Weak:
 			e.missedWeak++
 			if q.Retry != "" {
+				e.secondTries++
 				a = ask(t, svc, notebook.Question{Query: q.Retry, Want: q.Want})
 			}
 		}
@@ -121,6 +121,9 @@ func TestEvalShortQueries(t *testing.T) {
 			e := tally(t, evalService(t, c.bundle, nil), queries, "same", "other", "none")
 			e.log(t, c.name)
 			all.add(e)
+			if same := tally(t, evalService(t, c.bundle, nil), queries, "same"); same.answered < same.queries {
+				t.Errorf("%d of %d queries in a note's own words find it, want all", same.answered, same.queries)
+			}
 		})
 	}
 	all.log(t, "all")
