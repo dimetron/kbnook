@@ -69,29 +69,38 @@ func (s *Service) SearchNotebooks(ctx context.Context, nbs []NotebookID, p Searc
 	if len(nbs) == 0 || len(nbs) > MaxSearchNotebooks {
 		return nil, "", invalid("notebooks", "names %d notebooks; name between 1 and %d", len(nbs), MaxSearchNotebooks)
 	}
-	var (
-		tag      = strings.ToLower(p.Tag)
-		titleKey = exactTitleKey(p.Query)
-		hits     []Hit
-	)
+	var hits []Hit
 	for _, nb := range nbs {
 		notes, err := s.load(ctx, nb)
 		if err != nil {
 			return nil, "", err
 		}
-		found := rank(notes, terms, titleKey)
-		found = slices.DeleteFunc(found, func(h Hit) bool { return !matches(h.Note, p.Type, tag) })
-		for i := range found {
-			found[i].Notebook = nb
-		}
-		hits = append(hits, found...)
+		hits = append(hits, find(nb, notes, terms, p)...)
 	}
+	return paginate(bestFirst(hits, terms), p.Page)
+}
+
+// find returns the notes of one notebook that hold any of the terms and pass
+// the filters of p, in no particular order.
+func find(nb NotebookID, notes []Note, terms []term, p SearchParams) []Hit {
+	tag := strings.ToLower(p.Tag)
+	hits := rank(notes, terms, exactTitleKey(p.Query))
+	hits = slices.DeleteFunc(hits, func(h Hit) bool { return !matches(h.Note, p.Type, tag) })
+	for i := range hits {
+		hits[i].Notebook = nb
+	}
+	return hits
+}
+
+// bestFirst drops the hits that match too little of the query and puts the rest
+// in order, best first.
+func bestFirst(hits []Hit, terms []term) []Hit {
 	hits = enoughTerms(hits, len(terms))
 	slices.SortStableFunc(hits, func(a, b Hit) int {
 		return cmp.Or(boolRank(b.exactTitle)-boolRank(a.exactTitle), cmp.Compare(b.Score, a.Score),
 			cmp.Compare(a.Notebook, b.Notebook), cmp.Compare(a.Note.ID, b.Note.ID))
 	})
-	return paginate(hits, p.Page)
+	return hits
 }
 
 // WeakScore is the score below which the best hit may only share a few words
@@ -378,9 +387,13 @@ func queryTerms(q string) []term {
 		if toks[0].wholeEnd == toks[len(toks)-1].end {
 			t.whole = toks[0].whole
 		}
-		if !slices.ContainsFunc(terms, func(other term) bool { return slices.Equal(other.words, t.words) }) {
+		i := slices.IndexFunc(terms, func(other term) bool { return slices.Equal(other.words, t.words) })
+		if i < 0 {
 			terms = append(terms, t)
+			return
 		}
+		// Named once, in capitals or quotes, it is a name throughout.
+		terms[i].function = terms[i].function && function
 	}
 	for i, part := range strings.Split(q, `"`) {
 		if i%2 == 1 { // inside quotes

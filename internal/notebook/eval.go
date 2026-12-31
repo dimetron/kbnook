@@ -39,7 +39,8 @@ func (a Answer) OK() bool {
 
 // Eval searches a notebook for every question and returns the answers in the
 // same order. A question that wants a note the notebook does not have is a
-// mistake in the questions, and is reported as one.
+// mistake in the questions, and is reported as one. The notes are read once,
+// so every answer is about the same notebook.
 func (s *Service) Eval(ctx context.Context, nb NotebookID, questions []Question) ([]Answer, error) {
 	notes, err := s.load(ctx, nb)
 	if err != nil {
@@ -65,10 +66,9 @@ func (s *Service) Eval(ctx context.Context, nb NotebookID, questions []Question)
 
 	answers := make([]Answer, len(questions))
 	for i, q := range questions {
-		hits, _, err := s.Search(ctx, nb, SearchParams{Query: q.Query, Page: Page{Limit: EvalTop}})
-		if err != nil {
-			return nil, err
-		}
+		terms := contentTerms(queryTerms(q.Query))
+		hits := bestFirst(find(nb, notes, terms, SearchParams{Query: q.Query}), terms)
+		hits = hits[:min(len(hits), EvalTop)]
 		a := Answer{Question: q, Weak: Weak(hits), Found: make([]NoteID, len(hits))}
 		for j, h := range hits {
 			a.Found[j] = h.Note.ID

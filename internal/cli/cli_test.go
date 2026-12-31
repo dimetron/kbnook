@@ -419,9 +419,19 @@ func TestNotebookEval(t *testing.T) {
 		"no words":                 {`[{"query": "?", "want": []}]`, "no words"},
 		"no questions":             {`[]`, "no questions"},
 		"not a list":               {`{"query": "x"}`, "JSON list"},
+		"a second list":            {good + good, "more after the list"},
+		"text after the list":      {good + "]", "more after the list"},
 	} {
 		if _, _, err := sh.try(tc.in, "notebook", "eval", "-"); err == nil || errors.Is(err, cli.ErrFoundProblems) || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: error = %v, want one saying %q", name, err, tc.want)
 		}
+	}
+	for _, percent := range []string{"-1", "101"} {
+		if _, _, err := sh.try(good, "notebook", "eval", "-", "--min", percent); err == nil || errors.Is(err, cli.ErrFoundProblems) || !strings.Contains(err.Error(), "--min") {
+			t.Errorf("eval --min %s: error = %v, want one about --min", percent, err)
+		}
+	}
+	if _, _, err := sh.try(good+"\n\n", "notebook", "eval", "-", "--min", "100"); err != nil {
+		t.Errorf("eval of a file that ends in blank lines = %v, want success", err)
 	}
 }

@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -39,6 +40,9 @@ gate CI.`, notebook.EvalTop), true)
 	pos, err := f.parse(args, 1, 1)
 	if err != nil {
 		return err
+	}
+	if *minimum < 0 || *minimum > 100 {
+		return fmt.Errorf("--min is %d; want a percentage from 0 to 100", *minimum)
 	}
 	questions, err := a.questions(pos[0])
 	if err != nil {
@@ -97,8 +101,12 @@ func (a *app) questions(file string) ([]notebook.Question, error) {
 		in = fh
 	}
 	var questions []notebook.Question
-	if err := json.NewDecoder(in).Decode(&questions); err != nil {
+	dec := json.NewDecoder(in)
+	if err := dec.Decode(&questions); err != nil {
 		return nil, fmt.Errorf("reading the questions in %s: %w; want a JSON list of {\"query\", \"want\"}", file, err)
+	}
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+		return nil, fmt.Errorf("%s has more after the list of questions; want one JSON list", file)
 	}
 	if len(questions) == 0 {
 		return nil, fmt.Errorf("%s has no questions", file)

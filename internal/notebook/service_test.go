@@ -405,6 +405,17 @@ func TestSearch(t *testing.T) {
 			}
 		}
 	})
+	t.Run("a word asked for by name counts even after the same word in passing", func(t *testing.T) {
+		svc, _ := newService(t)
+		write(t, svc, "who", "The WHO gives grants.\n")
+		write(t, svc, "lab", "A study of lab research and what it funds.\n")
+		for _, query := range []string{"who funds WHO research", "WHO research who funds", `who funds "who" research`} {
+			hits, _, err := svc.Search(ctx, nb, notebook.SearchParams{Query: query})
+			if err != nil || !slices.Contains(hitIDs(hits), "who") {
+				t.Errorf("Search(%q) = %v, err %v; want who among them", query, hitIDs(hits), err)
+			}
+		}
+	})
 	t.Run("partial matches are returned when no note has enough terms", func(t *testing.T) {
 		hits := search("billing checklist")
 		if len(hits) != 2 {
