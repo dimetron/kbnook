@@ -3,7 +3,7 @@ type: Reference
 title: kbnook architecture
 description: "How kbnook is put together: packages, data layout, request flow and limits."
 tags: [architecture]
-generated: { by: claude-code/opus-5.6, at: 2026-12-30T22:53:03Z }
+generated: { by: claude-code/opus-5.6, at: 2026-12-31T01:03:13Z }
 ---
 
 # Purpose
@@ -73,6 +73,8 @@ stale_after: 2027-03-20T10:00:00Z
 
 A shell command such as `kbnook note read <id>` skips step 1 and the protocol: `cli` parses the arguments, calls the same service operation and prints the result as text or, with `--json`, in the shape of the tool result ([ADR 8](/adr/0008-offer-every-tool-as-a-shell-command-too.md)).
 
+`kbnook notebook eval <file>` is a command with no tool too ([ADR 13](/adr/0013-answer-whole-sentence-questions-and-add-notebook-eval.md)): it searches for a list of questions and reports those that miss their note.
+
 `kbnook notebook check` is a command with no tool (ADR 9, item 3). It reports frontmatter that does not parse, links to missing notes, ADR numbers that repeat or skip, supersession recorded one way only, notes past `stale_after`, and an index that does not match the notes; `--fix` regenerates the index. It exits nonzero when it finds anything, so CI can gate on it, and it is how a directory of markdown copied into a bundle is checked and indexed.
 
 Every note is also a read-only MCP resource at `kbnook://<notebook>/<id>`, whose text is the body `note_read` returns by default: the first 32000 bytes, with a marker that points at `note_read` and an offset for the rest. Reading one never creates a notebook. `note_search` hits and the results of writes carry a resource link to each note they name, so a client can attach a note without another tool call ([ADR 10](/adr/0010-shape-the-surface-for-2026-clients-and-add-a-search-index.md)). The server instructions and the `note_write`, `note_edit` and `note_search` descriptions quote one capture policy: what to store, what not to, and to fix a wrong note in place.
@@ -103,4 +105,4 @@ HTTP also serves `GET /healthz`, which needs no token.
 - Notebooks isolate data, not principals: any caller of a server can name any notebook.
 - One server process per data directory; several replicas need S3.
 - A note body is at most 1 MiB. Search and listing are linear in the size of one notebook.
-- Search is lexical: BM25F over whole words, computed for each query from the notes in memory, over one notebook or up to eight named in the call ([ADR 9](/adr/0009-close-five-gaps-found-by-comparing-kbnook-with-kbdb.md), items 4 and 5). A result is marked `weak` when nothing was found or its best hit scores below 0.5; `task eval` measures that and the ranking on real notebooks ([ADR 11](/adr/0011-say-when-a-search-is-weak-and-add-no-alternative-labels.md)). Links are untyped and there is no ontology. There is no rename, no notebook deletion and no source ingestion ([ADR 5](/adr/0005-keep-the-mcp-surface-to-ten-tools.md)).
+- Search is lexical: BM25F over whole words, computed for each query from the notes in memory, over one notebook or up to eight named in the call ([ADR 9](/adr/0009-close-five-gaps-found-by-comparing-kbnook-with-kbdb.md), items 4 and 5). A result is marked `weak` when nothing was found or its best hit scores below 0.5; `task eval` measures that and the ranking on real notebooks ([ADR 11](/adr/0011-say-when-a-search-is-weak-and-add-no-alternative-labels.md)). Function words of a query are ignored, and a note with few of its terms is kept when it scores at least half of the best ([ADR 13](/adr/0013-answer-whole-sentence-questions-and-add-notebook-eval.md)). Links are untyped and there is no ontology. There is no rename, no notebook deletion and no source ingestion ([ADR 5](/adr/0005-keep-the-mcp-surface-to-ten-tools.md)).

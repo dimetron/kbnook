@@ -1,9 +1,9 @@
 ---
 type: Playbook
 title: Competency questions
-description: "Plain-language questions with definite answers that set a model's scope and serve as its acceptance tests."
+description: "Plain-language questions with definite answers that set a model's scope and serve as its acceptance tests. They tell when the model is done."
 tags: [evaluation, practice]
-generated: { by: claude-code, at: 2026-12-30T22:54:24Z }
+generated: { by: claude-code/opus-5.6, at: 2026-12-31T01:03:13Z }
 ---
 
 # Competency questions

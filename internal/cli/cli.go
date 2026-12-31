@@ -48,6 +48,7 @@ Commands:
   notebook list             list the notebooks
   notebook create <id>      create an empty notebook
   notebook check            report broken links, bad frontmatter, gaps; --fix repairs the index
+  notebook eval <file>      ask a list of questions and report those that miss their note
 
   note write <id>           create a note or replace an existing one
   note read <id>            print a note, its links and backlinks; "index" and "log" are special
@@ -89,7 +90,7 @@ func Run(ctx context.Context, cfg Config, args []string) error {
 	}
 
 	groups := map[string]map[string]func(context.Context, []string) error{
-		"notebook": {"list": a.notebookList, "create": a.notebookCreate, "check": a.notebookCheck},
+		"notebook": {"list": a.notebookList, "create": a.notebookCreate, "check": a.notebookCheck, "eval": a.notebookEval},
 		"note": {
 			"write": a.noteWrite, "read": a.noteRead, "edit": a.noteEdit,
 			"list": a.noteList, "search": a.noteSearch, "delete": a.noteDelete,

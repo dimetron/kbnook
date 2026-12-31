@@ -1,0 +1,268 @@
+[
+ {
+  "kind": "question",
+  "query": "How much cost did LangChain's router save on routed requests?",
+  "want": [
+   "topics/model-gateways-routing",
+   "youtube/overview-2026-2027"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Why is Cloudflare's code mode so cheaper than loading every MCP tool?",
+  "want": [
+   "topics/code-mode-vs-mcp"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "When does the EU AI Act's high-risk date for agents land?",
+  "want": [
+   "predictions/2027/p7-governance-of-self-improvement",
+   "topics/agent-governance"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What did Anthropic's pilot waiting period do to capabilities research use?",
+  "want": [
+   "predictions/2027/p7-governance-of-self-improvement",
+   "trends/2026/unattended-loops"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Which paper first proposed the Gödel machine for self-improvement?",
+  "want": [
+   "sources/papers/2003-09"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What did METR report on December 22?",
+  "want": [
+   "topics/metr"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Which vendors shipped an ontology for agents this year?",
+  "want": [
+   "topics/ontology-for-agents",
+   "topics/semantic-context-layers",
+   "trends/2026/governed-context-layer"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "How many malicious skills were counted in the skills ecosystem?",
+  "want": [
+   "topics/agent-skills"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What is Warp's Open Factory Spec meant to do?",
+  "want": [
+   "topics/software-factories"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "How did Agent Substrate change the one-pod-per-agent model?",
+  "want": [
+   "topics/sandboxing-for-agents",
+   "trends/2026/runtime-substrate-1-0"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Do we expect the context-layer wire format to reach version 1.0?",
+  "want": [
+   "predictions/2027/p8-context-layer-wire-format"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What share of agent tokens goes to finding code?",
+  "want": [
+   "topics/token-economics"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "How do I rebuild the trends ontology from the notes?",
+  "want": [
+   "ontology/readme"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Which GitHub tags are on the 2027 watch-list and why?",
+  "want": [
+   "github/small-signals-2027"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What is x402 and who is building on it?",
+  "want": [
+   "topics/agentic-commerce"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What does Andrew Ng's harness engineering course cover?",
+  "want": [
+   "topics/harness-loop-engineering"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What did AIDE² show about self-improving agents?",
+  "want": [
+   "topics/recursive-self-improvement"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Which X accounts should I avoid following for AI news?",
+  "want": [
+   "topics/accounts"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "How do production traces turn into evals and graders?",
+  "want": [
+   "topics/traces-as-production-data"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What changed when voice models became full duplex?",
+  "want": [
+   "topics/voice-agents"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What was the Ralph Wiggum loop video about?",
+  "want": [
+   "sources/videos/2026-01"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "How many repos use the A2A tag compared with MCP?",
+  "want": [
+   "github/readme"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Which sandbox providers work with Claude Managed Agents?",
+  "want": [
+   "topics/sandboxing-for-agents"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What do we expect the next MCP spec in 2027 to add?",
+  "want": [
+   "predictions/2027/p1-mcp-next-spec",
+   "trends/2026/mcp-a2a-infrastructure"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Why did cost per task rise after a model's list price fell?",
+  "want": [
+   "trends/2026/model-choice-per-task-cost",
+   "predictions/2027/p5-cost-per-task-evals"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Why is checking code now harder than writing it?",
+  "want": [
+   "trends/2026/verification-is-the-bottleneck"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What is the Personal Agent Protocol from Meta and Sierra?",
+  "want": [
+   "topics/personal-agents"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Which standards compete for agent identity and delegated authority?",
+  "want": [
+   "trends/2026/agent-identity",
+   "predictions/2027/p2-identity-stays-plural",
+   "topics/agent-identity-authorization"
+  ]
+ },
+ {
+  "kind": "question-none",
+  "query": "Which agent framework earned the most revenue in 2026?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "What did Apple announce about on-device agents at WWDC?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "How much did Cursor raise in its latest funding round?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "Is there a benchmark for agents doing quantum chemistry tasks?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "Which Rust frameworks are recommended for building agent harnesses?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "What salary does an AI evals engineer typically earn?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "What robotics agents did Meta release this year?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "How do I fine-tune a model with LoRA on my laptop?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "Which hospitals use agents for clinical triage?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "What is the context window of DeepSeek's newest model?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "Which regulators in China issued rules for AI agents?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "How do I set up Kubernetes RBAC for the kagent controller?",
+  "want": []
+ }
+]

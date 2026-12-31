@@ -1,0 +1,263 @@
+[
+ {
+  "kind": "question",
+  "query": "Which tool shows agent working or blocked status inside a tmux-style terminal?",
+  "want": [
+   "tools/herdr"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "How does KAITO decide which GPU nodes to provision for a model?",
+  "want": [
+   "platforms/kaito"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Which open-weight model family from Z.ai did the radar praise for coding?",
+  "want": [
+   "tools/glm",
+   "themes/beyond-frontier-models"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Why did LiteLLM get moved out of the Languages and Frameworks quadrant?",
+  "want": [
+   "platforms/litellm"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What must a team have in place before letting an agent build overnight?",
+  "want": [
+   "techniques/unattended-overnight-agentic-builds"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Should a human approve every agent change even when they cannot judge it?",
+  "want": [
+   "techniques/human-in-the-loop-theater"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What does splitting prefill and decode onto different GPUs buy you?",
+  "want": [
+   "platforms/llm-d",
+   "platforms/kserve"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "How can several teams share coding agent skills without copying files between repos?",
+  "want": [
+   "techniques/agent-plugin-marketplace",
+   "tools/agent-package-manager"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Is there a terminal diff viewer where agents leave notes beside changed lines?",
+  "want": [
+   "tools/hunk"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "How do I check that my agent guardrails and skills actually work?",
+  "want": [
+   "techniques/harness-quality-evaluation"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What are the privacy downsides of sharing every developer's agent prompts through Git?",
+  "want": [
+   "tools/entire-cli"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Which network automation platform handles RoCE and BlueField DPUs for AI data centers?",
+  "want": [
+   "platforms/netris"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What is a decision model and how does its output differ from an LLM?",
+  "want": [
+   "platforms/decision-models"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Why should we stop sending every single task to the most powerful model?",
+  "want": [
+   "techniques/blanket-frontier-model-usage",
+   "themes/beyond-frontier-models"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Can smaller models running on a laptop handle log parsing and diff reviews?",
+  "want": [
+   "techniques/local-coding-models"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What is the difference between a small agent team and a swarm of hundreds?",
+  "want": [
+   "techniques/team-of-coding-agents",
+   "techniques/coding-agent-swarms"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "How should a company keep its organisation-wide agent assets thin and federated?",
+  "want": [
+   "techniques/enterprise-harness"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Where can I get storage that stops expensive GPUs waiting on data loading?",
+  "want": [
+   "platforms/vast-datastore"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Which workshop technique reveals bottlenecks between a developer's laptop and production?",
+  "want": [
+   "techniques/path-to-production-mapping"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "How can agents improve their own prompts and tools from execution traces?",
+  "want": [
+   "techniques/self-improving-harness"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What question does the team ask at the end of each agent session?",
+  "want": [
+   "techniques/feedback-flywheel"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Is there a local-first tool to browse and profile past coding sessions?",
+  "want": [
+   "tools/agentsview"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Which meta-harness enforces spending caps and swaps credentials into sandboxed agent requests?",
+  "want": [
+   "platforms/omnigent"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Can foundation models work on relational tables without heavy feature engineering?",
+  "want": [
+   "techniques/foundation-models-for-structured-data"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Why do token costs ultimately come down to infrastructure economics?",
+  "want": [
+   "themes/constructing-the-ai-factory"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Which open standard packages agent skills and MCP servers into portable plugins?",
+  "want": [
+   "platforms/agent-plugins"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "How should an internal platform team be organised and who are its customers?",
+  "want": [
+   "techniques/platform-engineering-product-teams"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What bottlenecks appear when every developer runs many agent sessions in parallel?",
+  "want": [
+   "themes/putting-more-agents-to-work"
+  ]
+ },
+ {
+  "kind": "question-none",
+  "query": "Which vector database does Thoughtworks recommend for retrieval-augmented generation?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "What does the radar say about adopting Rust for systems programming?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "Which GPU cloud provider is cheapest for training large models?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "What is the radar's view on quantum computing readiness for enterprises?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "Which observability platform is recommended for tracing LLM calls in production?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "How should we defend a coding agent against prompt injection attacks?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "What guidance exists for splitting a monolith into microfrontends?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "Does the radar recommend Apache Kafka for event streaming pipelines?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "What does Thoughtworks say about GraphQL federation across teams?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "Which embedding model should I choose for semantic search over documents?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "What accessibility testing approach does the radar suggest for web teams?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "Which mobile framework is best for cross-platform apps in this edition?",
+  "want": []
+ }
+]

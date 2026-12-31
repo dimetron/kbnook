@@ -1,5 +1,13 @@
 # Ontology Pipeline Update Log
 
+## 2026-12-31
+* **Update**: [Semantic debt](/practices/semantic-debt.md) - Name what people ask: what if nobody maintains it. (claude-code/opus-5.6)
+* **Update**: [Competency questions](/practices/competency-questions.md) - Name what people ask: when is it done. (claude-code/opus-5.6)
+* **Update**: [What kbnook takes from the book](/kbnook/what-kbnook-takes.md) (claude-code/opus-5.6)
+* **Update**: [What kbnook takes from the book](/kbnook/what-kbnook-takes.md) (claude-code/opus-5.6)
+* **Update**: [What kbnook takes from the book](/kbnook/what-kbnook-takes.md) - Second round, ADR 13. (claude-code/opus-5.6)
+* **Update**: [Questions this notebook answers](/kbnook/questions.md) - Ask them with notebook eval. (claude-code/opus-5.6)
+
 ## 2026-12-30
 * **Creation**: [Questions this notebook answers](/kbnook/questions.md) (claude-code)
 * **Creation**: [What kbnook takes from the book](/kbnook/what-kbnook-takes.md) (claude-code)

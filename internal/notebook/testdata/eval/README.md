@@ -1,15 +1,16 @@
 # Retrieval evaluation
 
 Questions asked of real notebooks, for `internal/notebook/eval_test.go`. Run
-`task eval` to see the numbers. The decision they support is ADR 11.
+`task eval` to see the numbers. The decisions they support are ADR 11 and
+ADR 13.
 
-| Notebook | Notes | Queries | In git with the evaluation |
-|---|---|---|---|
-| `docs` | 31 | 45 | yes |
-| `ai-engineering` | 150 | 45 | when `examples/ai-engineering` is |
-| `thoughtworks-radar` | 35 | 120, in two sets | when `examples/thoughtworks-radar` is |
-| `ontology-pipeline` | 16 | 60 | when `examples/ontology-pipeline` is |
-| `okf-agent-memory` | 32 | 60 | no: a checkout under `tmp/` |
+| Notebook | Notes | Queries | Sentences | In git with the evaluation |
+|---|---|---|---|---|
+| `docs` | 31 | 45 | 40 | yes |
+| `ai-engineering` | 150 | 45 | 40 | when `examples/ai-engineering` is |
+| `thoughtworks-radar` | 35 | 120, in two sets | 40 | when `examples/thoughtworks-radar` is |
+| `ontology-pipeline` | 16 | 60 | 40 | when `examples/ontology-pipeline` is |
+| `okf-agent-memory` | 32 | 60 | 40 | no: a checkout under `tmp/` |
 
 A notebook that is not there is skipped.
 
@@ -21,6 +22,9 @@ A notebook that is not there is skipped.
   acronym, a synonym, an older name) or `none` (no note answers it);
 - `query`, and for `other` a `retry`, the next thing the searcher would type;
 - `want`: every note that answers it.
+
+`sentences.json` holds the same objects for questions asked as whole
+sentences: `question`, or `question-none` when no note answers it.
 
 `aliases.json` holds other names for the subjects of notes.
 

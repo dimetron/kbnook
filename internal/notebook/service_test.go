@@ -367,6 +367,44 @@ func TestSearch(t *testing.T) {
 			t.Errorf("MatchedTerms = %v, want [billing ada]", got)
 		}
 	})
+	t.Run("a note with fewer terms stays when they are the telling ones", func(t *testing.T) {
+		svc, _ := newService(t)
+		write(t, svc, "refunds", "Refunds: finance approves each refund.\n", func(p *notebook.WriteParams) { p.Title = ptr("Refund policy") })
+		write(t, svc, "journal", "The team shall ship before Friday, whoever is around.\n"+strings.Repeat("Nothing else of note happened. ", 20))
+		for _, id := range []string{"a", "b", "c"} {
+			write(t, svc, id, "Something else entirely.\n")
+		}
+		hits, _, err := svc.Search(ctx, nb, notebook.SearchParams{Query: "refund team ship around"})
+		if err != nil || !slices.Contains(hitIDs(hits), "refunds") {
+			t.Errorf("hits = %v, err %v; journal holds three of the four terms and must not hide refunds, which is about the fourth", hitIDs(hits), err)
+		}
+	})
+	t.Run("function words are not terms", func(t *testing.T) {
+		for _, tc := range []struct {
+			query string
+			terms []string
+		}{
+			{"Who is it that owns the billing?", []string{"owns", "billing?"}},
+			{"what's billing", []string{"billing"}},
+			{`"the billing service"`, []string{"the billing service"}}, // quoted: as typed
+		} {
+			hits := search(tc.query)
+			if len(hits) == 0 || hits[0].Note.ID != "people/ada" || !slices.Equal(hits[0].MatchedTerms, tc.terms) {
+				t.Errorf("Search(%q) = %+v; want people/ada first, matching %v", tc.query, hits, tc.terms)
+			}
+		}
+	})
+	t.Run("a query of only function words, or a name in capitals, is searched as typed", func(t *testing.T) {
+		svc, _ := newService(t)
+		write(t, svc, "it", "The IT department.\n")
+		write(t, svc, "who", "Work from the WHO.\n")
+		for query, want := range map[string]notebook.NoteID{"it": "it", "IT department": "it", "who": "who", "from the WHO": "who"} {
+			hits, _, err := svc.Search(ctx, nb, notebook.SearchParams{Query: query})
+			if err != nil || len(hits) == 0 || hits[0].Note.ID != want {
+				t.Errorf("Search(%q) = %v, err %v; want %s first", query, hitIDs(hits), err, want)
+			}
+		}
+	})
 	t.Run("partial matches are returned when no note has enough terms", func(t *testing.T) {
 		hits := search("billing checklist")
 		if len(hits) != 2 {

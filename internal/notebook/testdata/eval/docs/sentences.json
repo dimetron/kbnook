@@ -1,0 +1,261 @@
+[
+ {
+  "kind": "question",
+  "query": "How many earlier versions of a note does the server keep?",
+  "want": [
+   "adr/0009-close-five-gaps-found-by-comparing-kbnook-with-kbdb"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Which values can the status of a decision record take?",
+  "want": [
+   "adr/0001-record-architecture-decisions-as-okf-concepts"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Why does the frontmatter reader avoid a YAML library?",
+  "want": [
+   "adr/0002-a-notebook-is-an-okf-bundle-and-a-note-is-an-okf-concept"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "How do two writers avoid overwriting each other on S3?",
+  "want": [
+   "adr/0003-store-notebooks-as-versioned-blobs-on-a-filesystem-or-s3"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Why did we pick keyword search instead of embeddings?",
+  "want": [
+   "adr/0004-search-lexically-in-memory-without-embeddings",
+   "adr/0010-shape-the-surface-for-2026-clients-and-add-a-search-index"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Which operations were deliberately left out of the tool set?",
+  "want": [
+   "adr/0005-keep-the-mcp-surface-to-ten-tools"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "How does an agent over HTTP get its own notebook?",
+  "want": [
+   "adr/0006-give-each-agent-its-own-notebook-as-its-memory",
+   "architecture"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Can I list the notes that link to a given note?",
+  "want": [
+   "adr/0007-expose-the-link-graph-and-define-no-ontology"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Do the shell commands print the same fields as the tools?",
+  "want": [
+   "adr/0008-offer-every-tool-as-a-shell-command-too"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What problems does the notebook check command look for?",
+  "want": [
+   "adr/0009-close-five-gaps-found-by-comparing-kbnook-with-kbdb"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "How is a search result's relevance score worked out?",
+  "want": [
+   "adr/0009-close-five-gaps-found-by-comparing-kbnook-with-kbdb",
+   "architecture"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "At what notebook size should search move to an SQLite index?",
+  "want": [
+   "adr/0010-shape-the-surface-for-2026-clients-and-add-a-search-index"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What is the biggest note body the server will accept?",
+  "want": [
+   "architecture"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Does the health endpoint require the bearer token?",
+  "want": [
+   "architecture"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Which flag points the server at an S3-compatible endpoint?",
+  "want": [
+   "architecture"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Which memory project stores facts with valid-from and valid-to times?",
+  "want": [
+   "research/graphiti"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Which project offers retain, recall and reflect operations?",
+  "want": [
+   "research/hindsight"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Is there a memory tool that only adds and never updates memories?",
+  "want": [
+   "research/mem0"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Which project keeps its issue tracker in a Dolt database?",
+  "want": [
+   "research/beads"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "How does Letta keep memory as git-backed markdown files?",
+  "want": [
+   "research/letta"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Which project makes a human approve proposed memory changes?",
+  "want": [
+   "research/xchucx-agent-memory"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What does the reference MCP memory server store its graph in?",
+  "want": [
+   "research/mcp-reference-memory"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Which memory design is modelled on the Zettelkasten method?",
+  "want": [
+   "research/a-mem"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "How does Google's Go agent kit let an agent search memory?",
+  "want": [
+   "research/adk-go-memory"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Where can I find a survey of all the agent-memory projects compared?",
+  "want": [
+   "research/agent-memory-landscape"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Which project captures sessions with hooks and reveals detail progressively?",
+  "want": [
+   "research/claude-mem"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What do cognee's remember, recall, improve and forget operations do?",
+  "want": [
+   "research/cognee"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Can agents write notes through code run in a small interpreter?",
+  "want": [
+   "research/git-mem"
+  ]
+ },
+ {
+  "kind": "question-none",
+  "query": "Does kbnook run as a Windows service out of the box?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "What does a hosted kbnook subscription cost each month?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "How do I import my Notion workspace into a notebook?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "Can I sign in to the HTTP server with OAuth single sign-on?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "Is there a mobile app for reading notes on my phone?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "How do I encrypt notes at rest with my own key?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "Can two agents edit one note at once with live cursors?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "What rate limit applies to tool calls per minute?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "Does the server expose Prometheus metrics for monitoring?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "How do I schedule nightly backups of a notebook to Glacier?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "What is the price of Mem0's paid cloud plan?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "Which GPU do I need to run the embedding model locally?",
+  "want": []
+ }
+]

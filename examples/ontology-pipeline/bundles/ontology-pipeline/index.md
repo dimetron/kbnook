@@ -14,10 +14,10 @@ okf_version: "0.2"
 # practices
 
 * [Alternative labels](practices/alternative-labels.md) - Synonyms, acronyms, variants and former names kept on a concept so that people find it by their own word.
-* [Competency questions](practices/competency-questions.md) - Plain-language questions with definite answers that set a model's scope and serve as its acceptance tests.
+* [Competency questions](practices/competency-questions.md) - Plain-language questions with definite answers that set a model's scope and serve as its acceptance tests. They tell when the model is done.
 * [Definitions and scope notes](practices/definitions-and-scope-notes.md) - How to write a definition that sets a boundary, and when to add a scope note.
 * [Homographs](practices/homographs.md) - One word that names two concepts: keep them as separate concepts and qualify the labels.
-* [Semantic debt](practices/semantic-debt.md) - The silent gap that grows between a vocabulary or model and the domain it describes.
+* [Semantic debt](practices/semantic-debt.md) - The silent gap that grows between a vocabulary or model and the domain it describes. What happens when nobody maintains it.
 * [Term provenance](practices/term-provenance.md) - Record the source, system, date and owner of every term before merging anything.
 * [Vocabulary validation](practices/vocabulary-validation.md) - Checks a machine can run on a vocabulary: label conflicts, cycles, orphans, missing definitions.
 
