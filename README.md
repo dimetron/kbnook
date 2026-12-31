@@ -77,7 +77,7 @@ Two agents that should share memory use the same notebook name. Shared knowledge
 | `note_read` | Read a note, in parts if it is long, with its links and backlinks. Lists the earlier versions it keeps; `version` reads one back, including for a deleted note. `index` is the table of contents and `log` the change history. |
 | `note_edit` | Replace exact text in a note, or append to it. |
 | `note_list` | List notes by ID prefix, type or tag, or the notes that link to a given note. |
-| `note_search` | Full-text search ranked with BM25F: hits with a score from 0 to 1, the terms that matched, a snippet and the byte range of the match. `notebooks` searches up to eight notebooks in one call. |
+| `note_search` | Full-text search ranked with BM25F: hits with a score from 0 to 1, the terms that matched, a snippet and the byte range of the match. `weak` marks a result that may not answer the query. `notebooks` searches up to eight notebooks in one call. |
 | `note_delete` | Delete a note. |
 | `adr_create` | Record a decision as the next numbered ADR, optionally superseding earlier ones. |
 | `adr_update` | Change an ADR's status: proposed, accepted, rejected or deprecated. |

@@ -18,6 +18,7 @@ okf_version: "0.2"
 * [Offer every tool as a shell command too](adr/0008-offer-every-tool-as-a-shell-command-too.md) - The `kbnook` binary is also a command line: each MCP tool has one command that calls the same `notebook.Service` operation.
 * [Close five gaps found by comparing kbnook with kbdb](adr/0009-close-five-gaps-found-by-comparing-kbnook-with-kbdb.md) - We close five of these gaps, in this order, adding no MCP tool and no dependency.
 * [Shape the surface for 2026 clients and add a search index only past a measured threshold](adr/0010-shape-the-surface-for-2026-clients-and-add-a-search-index.md) - We keep the ten tools and lexical search in memory.
+* [Say when a search is weak and add no alternative labels](adr/0011-say-when-a-search-is-weak-and-add-no-alternative-labels.md) - We tell the caller when a search result is weak, keep the evaluation as a test that search changes must pass, and add no alternative labels, typed relations or ontology.
 
 # research
 

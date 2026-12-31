@@ -1,0 +1,444 @@
+[
+ {
+  "kind": "same",
+  "query": "enterprise harness",
+  "want": [
+   "techniques/enterprise-harness"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "Agent Plugins open standard",
+  "want": [
+   "platforms/agent-plugins"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "open-weight models",
+  "want": [
+   "techniques/open-weight-models"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "path-to-production mapping",
+  "want": [
+   "techniques/path-to-production-mapping"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "human-in-the-loop theater",
+  "want": [
+   "techniques/human-in-the-loop-theater"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "KAITO Kubernetes AI Toolchain Operator",
+  "want": [
+   "platforms/kaito"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "Hunk terminal diff viewer",
+  "want": [
+   "tools/hunk"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "Herdr terminal multiplexer",
+  "want": [
+   "tools/herdr"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "decision models",
+  "want": [
+   "platforms/decision-models"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "constructing the AI factory",
+  "want": [
+   "themes/constructing-the-ai-factory"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "shared skills registry for teams",
+  "retry": "distribute skills across organization",
+  "want": [
+   "techniques/agent-plugin-marketplace",
+   "tools/agent-package-manager"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "always using the biggest LLM",
+  "retry": "default to most expensive model",
+  "want": [
+   "techniques/blanket-frontier-model-usage",
+   "themes/beyond-frontier-models"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "hundreds of parallel agents",
+  "retry": "Gas Town Ruflo orchestration",
+  "want": [
+   "techniques/coding-agent-swarms"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "retrospective after agent session to update AGENTS.md",
+  "retry": "compound engineering agent lessons",
+  "want": [
+   "techniques/feedback-flywheel",
+   "techniques/self-improving-harness"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "TabPFN tabular data",
+  "retry": "pretrained transformers for database tables",
+  "want": [
+   "techniques/foundation-models-for-structured-data"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "testing agent skills and guardrails",
+  "retry": "PluginEval",
+  "want": [
+   "techniques/harness-quality-evaluation"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "run coding LLM on laptop offline",
+  "retry": "on-device code assistant",
+  "want": [
+   "techniques/local-coding-models"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "agent optimizes its own prompts from traces",
+  "retry": "Meta-Harness VERSE",
+  "want": [
+   "techniques/self-improving-harness"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "multi-agent roles architect tester",
+  "retry": "agent teams orchestrator",
+  "want": [
+   "techniques/team-of-coding-agents",
+   "techniques/coding-agent-swarms"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "agent builds feature while team sleeps",
+  "retry": "autonomous night coding runs",
+  "want": [
+   "techniques/unattended-overnight-agentic-builds"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "internal developer platform team",
+  "retry": "Team Topologies platform team",
+  "want": [
+   "techniques/platform-engineering-product-teams"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "model serving on Kubernetes InferenceService",
+  "retry": "Knative scale to zero inference",
+  "want": [
+   "platforms/kserve"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "AI gateway proxy for many LLM providers",
+  "retry": "unified OpenAI-compatible API proxy",
+  "want": [
+   "platforms/litellm"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "prefill decode disaggregation",
+  "retry": "KV-cache aware routing",
+  "want": [
+   "platforms/llm-d",
+   "platforms/kserve"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "RoCE EVPN network automation",
+  "retry": "data center network multi-tenancy",
+  "want": [
+   "platforms/netris"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "meta-harness above Claude Code and Codex",
+  "retry": "Databricks agent control plane",
+  "want": [
+   "platforms/omnigent"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "fast storage for GPU training checkpoints",
+  "retry": "NVMe RDMA shared storage",
+  "want": [
+   "platforms/vast-datastore"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "APM dependency manager for agent skills",
+  "retry": "lock file for agent configuration",
+  "want": [
+   "tools/agent-package-manager"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "browse past coding sessions analytics",
+  "retry": "session observability prompt cache cost",
+  "want": [
+   "tools/agentsview",
+   "tools/entire-cli"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "record agent transcripts in git",
+  "retry": "share team prompts sessions repository",
+  "want": [
+   "tools/entire-cli"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "Z.ai coding model",
+  "retry": "GLM-5.3",
+  "want": [
+   "tools/glm",
+   "techniques/open-weight-models"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "building the environment around an AI agent",
+  "retry": "harness engineering discipline",
+  "want": [
+   "themes/harness-engineering-at-scale"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "running parallel agent sessions",
+  "retry": "multiple agents at once git worktrees",
+  "want": [
+   "themes/putting-more-agents-to-work",
+   "tools/herdr"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "model routing smaller models",
+  "retry": "alternatives to proprietary LLMs",
+  "want": [
+   "themes/beyond-frontier-models",
+   "techniques/blanket-frontier-model-usage"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "Radar vol 35 summary",
+  "retry": "Technology Radar November 2026 blips",
+  "want": [
+   "overview"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "portable plugin format skills MCP servers",
+  "retry": "cross-vendor plugin spec",
+  "want": [
+   "platforms/agent-plugins"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "Jev system one model",
+  "retry": "RLCD calibrated decisions",
+  "want": [
+   "platforms/decision-models"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "self-host models on AKS GPU provisioning",
+  "retry": "KAITO workspace Karpenter",
+  "want": [
+   "platforms/kaito"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "review AI-generated diffs in terminal",
+  "retry": "agent diff review tool",
+  "want": [
+   "tools/hunk"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "tmux alternative for agent sessions",
+  "retry": "attention inbox parallel agents",
+  "want": [
+   "tools/herdr"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "rubber-stamp approvals of agent output",
+  "retry": "empty approval step accountability",
+  "want": [
+   "techniques/human-in-the-loop-theater"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "self-hosted LLM weights vendor lock-in",
+  "retry": "DeepSeek Kimi models",
+  "want": [
+   "techniques/open-weight-models",
+   "themes/beyond-frontier-models"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "value stream bottleneck workshop",
+  "retry": "whiteboard delivery pipeline pain points",
+  "want": [
+   "techniques/path-to-production-mapping"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "org-wide agent context and policies",
+  "retry": "developer experience platform for agents",
+  "want": [
+   "techniques/enterprise-harness"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "AI infrastructure token economics",
+  "retry": "GPU cluster Kubernetes stack",
+  "want": [
+   "themes/constructing-the-ai-factory"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "SBOM for agent skills hidden unicode",
+  "retry": "supply chain security agent config",
+  "want": [
+   "tools/agent-package-manager"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "tabular ML without feature engineering",
+  "retry": "gradient boosting replacement",
+  "want": [
+   "techniques/foundation-models-for-structured-data"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "k8s operator GPU nodes model hosting",
+  "retry": "AKS small language models",
+  "want": [
+   "platforms/kaito",
+   "platforms/kserve"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "agent sandbox with spending policies",
+  "retry": "OS sandbox credentials agent",
+  "want": [
+   "platforms/omnigent"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "stateful LLM inference routing",
+  "retry": "distributed inference Kubernetes",
+  "want": [
+   "platforms/llm-d",
+   "platforms/kserve"
+  ]
+ },
+ {
+  "kind": "none",
+  "query": "GraphQL federation"
+ },
+ {
+  "kind": "none",
+  "query": "Terraform module testing"
+ },
+ {
+  "kind": "none",
+  "query": "RAG chunking strategy"
+ },
+ {
+  "kind": "none",
+  "query": "mobile app accessibility testing"
+ },
+ {
+  "kind": "none",
+  "query": "vector database comparison"
+ },
+ {
+  "kind": "none",
+  "query": "Rust async runtime"
+ },
+ {
+  "kind": "none",
+  "query": "data mesh governance"
+ },
+ {
+  "kind": "none",
+  "query": "zero trust network"
+ },
+ {
+  "kind": "none",
+  "query": "prompt injection defenses"
+ },
+ {
+  "kind": "none",
+  "query": "SQL query optimization"
+ }
+]
