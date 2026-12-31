@@ -347,6 +347,9 @@ var functionWords = func() map[string]bool {
 // (IT, WHO), also as a possessive (WHO's).
 func isFunctionWord(word string) bool {
 	word = strings.TrimFunc(word, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	if lower := strings.ToLower(word); strings.HasSuffix(lower, "n't") || strings.HasSuffix(lower, "n’t") {
+		return false // can't is not can
+	}
 	if i := strings.IndexAny(word, "'’"); i > 0 {
 		word = word[:i]
 	}
