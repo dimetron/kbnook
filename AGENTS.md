@@ -32,6 +32,7 @@ Standard Go layout: one binary under `cmd/`, everything else under `internal/`.
 cmd/kbnook/          main: flags, wiring, transport selection. No logic.
 internal/notebook/   domain: types, rules, the Store interface it needs. Imports no MCP, no SQL.
 internal/store/      persistence implementing notebook.Store: FS and S3.
+internal/filelock/   locks between processes, for the store and the report.
 internal/mcpserver/  MCP surface: one file per tool group, thin handlers that call internal/notebook.
 internal/cli/        the same operations as shell commands (`kbnook note read ...`), calling internal/notebook.
 docs/                the project's own OKF bundle: architecture and ADRs, written with kbnook.
@@ -48,6 +49,7 @@ Dependencies point inward: `mcpserver` and `cli` → `notebook` ← `store`. `cm
 - **Errors**: wrap with `fmt.Errorf("doing x: %w", err)`; the domain exports sentinels (`notebook.ErrNotFound`, `notebook.ErrConflict`) and callers test with `errors.Is`.
 - **Logging**: `log/slog`, structured, to **stderr**. On stdio, stdout is the protocol stream; one stray byte there corrupts the session.
 - **Tests**: stdlib `testing`, table-driven, `t.Context()`, real `store.FS` on a `t.TempDir()` rather than mocks. Both stores pass the one contract in `internal/store/store_test.go`; the S3 run needs `KBNOOK_TEST_S3_BUCKET` (see `README.md`). `cmd/kbnook/e2e_test.go` runs the built binary as separate processes, on a directory always and on S3 with `task test:e2e`: anything that must hold between a server and a command is tested there.
+- **Search changes** are judged by `task eval`: queries over the notebooks in `docs/` and `examples/`, with their limits in `internal/notebook/testdata/eval/README.md` (ADR 11, ADR 13).
 - **Names**: short lowercase packages named for what they provide (`notebook`, `store`); a symbol reads well with its package prefix (`notebook.Service`, `store.Open`).
 
 ## MCP conventions
@@ -68,6 +70,16 @@ gofmt -l cmd internal && go vet ./... && go test -race ./...
 
 `gofmt -l` prints nothing and the rest passes. `task check` runs the same gate; `task` lists the other commands (`Taskfile.yml`). A change to the MCP surface is also verified over the real protocol with the `mcp-verify` skill.
 
+## Before a pull request
+
+Always have Codex review the committed branch before opening a pull request, and again before pushing more commits to an open one. In Claude Code, run the script behind `/codex:review`, with the PR's base branch as `--base`:
+
+```
+node "<codex plugin root>/scripts/codex-companion.mjs" review --base main
+```
+
+Reproduce each finding. Fix the real ones, each with a test that fails without the fix, then review again until no real finding is left. List in the PR body any finding you leave open and why. If Codex cannot run, say so and ask before opening the PR.
+
 ## Skills
 
 In `.agents/skills/`:
@@ -76,4 +88,5 @@ In `.agents/skills/`:
 - `mcp-tool`: adding or changing a tool, resource or prompt.
 - `mcp-skills`: serving Agent Skills to clients over MCP (`skills/list`, `skills/get`, `skill://` resources).
 - `mcp-verify`: exercising the built server over stdio.
+- `ontology-pipeline`: building or repairing a notebook for a whole domain, starting from the questions it must answer.
 - `note-refine`: checking notes against the sources they name, and proposing cited edits for approval.

@@ -77,7 +77,7 @@ Two agents that should share memory use the same notebook name. Shared knowledge
 | `note_read` | Read a note, in parts if it is long, with its links and backlinks. Lists the earlier versions it keeps; `version` reads one back, including for a deleted note. `index` is the table of contents and `log` the change history. |
 | `note_edit` | Replace exact text in a note, or append to it. |
 | `note_list` | List notes by ID prefix, type or tag, or the notes that link to a given note. |
-| `note_search` | Full-text search ranked with BM25F: hits with a score from 0 to 1, the terms that matched, a snippet and the byte range of the match. `notebooks` searches up to eight notebooks in one call. |
+| `note_search` | Full-text search ranked with BM25F: hits with a score from 0 to 1, the terms that matched, a snippet and the byte range of the match. `weak` marks a result that may not answer the query. `notebooks` searches up to eight notebooks in one call. |
 | `note_delete` | Delete a note. |
 | `adr_create` | Record a decision as the next numbered ADR, optionally superseding earlier ones. |
 | `adr_update` | Change an ADR's status: proposed, accepted, rejected or deprecated. |
@@ -96,6 +96,8 @@ kbnook note read ops/retry --version 5f6e3231665136c8           # what it said t
 kbnook note search retry policy
 kbnook note search retry policy --notebooks default,team       # several notebooks at once
 kbnook notebook check --fix                                     # report problems, regenerate the index
+kbnook notebook eval questions.json                             # which questions miss their note
+kbnook notebook report default --out site/                      # the notebook as a static HTML site
 kbnook note list --prefix adr/
 kbnook adr create "Use plain files" --decision "We store notes as files." --status accepted
 kbnook --notebook team note list --json | jq -r '.notes[].id'
@@ -105,6 +107,8 @@ kbnook --notebook team note list --json | jq -r '.notes[].id'
 |---|---|
 | `notebook list`, `notebook create <id>` | `notebook_list`, `notebook_create` |
 | `notebook check` | none; maintenance, and the way a copied-in bundle gets indexed |
+| `notebook eval <file>` | none; asks a JSON list of `{"query", "want"}` and exits nonzero when notes are not found |
+| `notebook report <id>` | none; a static site of the notebook, for a person to read |
 | `note write <id>`, `note read <id>`, `note edit <id>` | `note_write`, `note_read`, `note_edit` |
 | `note list`, `note search <query>`, `note delete <id>` | `note_list`, `note_search`, `note_delete` |
 | `note history <id>` | no tool; the earlier versions `note_read` lists |

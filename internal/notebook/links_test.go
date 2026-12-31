@@ -20,7 +20,7 @@ func TestNoteLinks(t *testing.T) {
 		{"relative to the note's directory", "a/note", "[x](sibling.md) [y](./deep/er.md) [z](../top.md)", "a/deep/er a/sibling top"},
 		{"anchor, query and title are not part of the ID", "n", `[x](/a.md#schema) [y](/b.md?v=1) [z](/c.md "Title") [w](</d.md>)`, "a b c d"},
 		{"duplicates collapse", "n", "[x](/a.md) and again [x](/a.md)", "a"},
-		{"external and non-note targets are ignored", "n", "[u](https://example.com/x.md) [m](mailto:a@b.md) [d](/dir/) [i](/img.png) [h](#top)", ""},
+		{"external and non-note targets are ignored", "n", "[u](https://example.com/x.md) [p](//example.com/x.md) [m](mailto:a@b.md) [d](/dir/) [i](/img.png) [h](#top)", ""},
 		{"links out of the bundle are ignored", "n", "[x](../../etc/passwd.md) [y](/../x.md)", ""},
 		{"the index, the log and the note itself are ignored", "n", "[i](/index.md) [l](/sub/log.md) [self](/n.md)", ""},
 		{"links in code are examples, not relationships", "n", "Use `[x](/inline.md)`.\n\n```md\n[y](/fenced.md)\n```\n\n[z](/real.md)", "real"},

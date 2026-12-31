@@ -1,0 +1,317 @@
+[
+ {
+  "kind": "same",
+  "query": "ten tools MCP surface",
+  "want": [
+   "adr/0005-keep-the-mcp-surface-to-ten-tools"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "notebook is an OKF bundle",
+  "want": [
+   "adr/0002-a-notebook-is-an-okf-bundle-and-a-note-is-an-okf-concept"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "lexical search without embeddings",
+  "want": [
+   "adr/0004-search-lexically-in-memory-without-embeddings"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "each agent its own notebook",
+  "want": [
+   "adr/0006-give-each-agent-its-own-notebook-as-its-memory"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "link graph no ontology",
+  "want": [
+   "adr/0007-expose-the-link-graph-and-define-no-ontology"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "every tool as a shell command",
+  "want": [
+   "adr/0008-offer-every-tool-as-a-shell-command-too"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "versioned blobs filesystem S3",
+  "want": [
+   "adr/0003-store-notebooks-as-versioned-blobs-on-a-filesystem-or-s3"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "kbnook architecture",
+  "want": [
+   "architecture"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "record architecture decisions",
+  "want": [
+   "adr/0001-record-architecture-decisions-as-okf-concepts"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "gaps compared with kbdb",
+  "want": [
+   "adr/0009-close-five-gaps-found-by-comparing-kbnook-with-kbdb"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "search index measured threshold",
+  "want": [
+   "adr/0010-shape-the-surface-for-2026-clients-and-add-a-search-index"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "Letta stateful agents",
+  "want": [
+   "research/letta"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "Graphiti temporal knowledge graph",
+  "want": [
+   "research/graphiti"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "agent memory landscape",
+  "want": [
+   "research/agent-memory-landscape"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "Basic Memory markdown knowledge graph",
+  "want": [
+   "research/basic-memory"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "MemGPT",
+  "retry": "agents that edit their own memory",
+  "want": [
+   "research/letta"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "Zep",
+  "retry": "temporal graph memory",
+  "want": [
+   "research/graphiti"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "Zettelkasten memory",
+  "retry": "LLM links related notes",
+  "want": [
+   "research/a-mem"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "where are notes stored on disk",
+  "retry": "storage backend",
+  "want": [
+   "adr/0003-store-notebooks-as-versioned-blobs-on-a-filesystem-or-s3",
+   "architecture"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "lost update concurrent writers",
+  "retry": "optimistic locking",
+  "want": [
+   "adr/0003-store-notebooks-as-versioned-blobs-on-a-filesystem-or-s3"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "BM25",
+  "retry": "search ranking",
+  "want": [
+   "adr/0009-close-five-gaps-found-by-comparing-kbnook-with-kbdb",
+   "adr/0004-search-lexically-in-memory-without-embeddings"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "vector search",
+  "retry": "semantic search",
+  "want": [
+   "adr/0004-search-lexically-in-memory-without-embeddings",
+   "adr/0010-shape-the-surface-for-2026-clients-and-add-a-search-index"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "CLI",
+  "retry": "command line interface for notes",
+  "want": [
+   "adr/0008-offer-every-tool-as-a-shell-command-too"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "backlinks",
+  "retry": "what links to this note",
+  "want": [
+   "adr/0007-expose-the-link-graph-and-define-no-ontology",
+   "architecture"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "undo note edit",
+  "retry": "previous versions of a note",
+  "want": [
+   "adr/0009-close-five-gaps-found-by-comparing-kbnook-with-kbdb",
+   "architecture"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "lint notes",
+  "retry": "find broken links",
+  "want": [
+   "adr/0009-close-five-gaps-found-by-comparing-kbnook-with-kbdb",
+   "architecture"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "shared memory between agents",
+  "retry": "separate memory per agent",
+  "want": [
+   "adr/0006-give-each-agent-its-own-notebook-as-its-memory"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "Open Knowledge Format",
+  "retry": "markdown with YAML frontmatter",
+  "want": [
+   "adr/0002-a-notebook-is-an-okf-bundle-and-a-note-is-an-okf-concept",
+   "research/okf-agent-memory"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "OpenMemory",
+  "retry": "LLM extracted facts vector memory",
+  "want": [
+   "research/mem0"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "git-based memory server",
+  "retry": "memory stored in a git repo",
+  "want": [
+   "research/git-mem",
+   "research/xchucx-agent-memory",
+   "research/okf-agent-memory"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "issue tracker for coding agents",
+  "retry": "dependency graph of tasks",
+  "want": [
+   "research/beads"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "expire old memories",
+  "retry": "TTL for notes",
+  "want": [
+   "adr/0006-give-each-agent-its-own-notebook-as-its-memory",
+   "adr/0009-close-five-gaps-found-by-comparing-kbnook-with-kbdb"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "Google ADK memory",
+  "retry": "session events to searchable memory",
+  "want": [
+   "research/adk-go-memory"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "architecture decision log",
+  "retry": "ADR",
+  "want": [
+   "adr/0001-record-architecture-decisions-as-okf-concepts"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "environment variables and flags",
+  "retry": "configuration options",
+  "want": [
+   "architecture"
+  ]
+ },
+ {
+  "kind": "none",
+  "query": "Helm chart deployment"
+ },
+ {
+  "kind": "none",
+  "query": "Prometheus metrics endpoint"
+ },
+ {
+  "kind": "none",
+  "query": "GraphQL API"
+ },
+ {
+  "kind": "none",
+  "query": "webhook notifications"
+ },
+ {
+  "kind": "none",
+  "query": "Windows installer"
+ },
+ {
+  "kind": "none",
+  "query": "rate limiting"
+ },
+ {
+  "kind": "none",
+  "query": "gRPC streaming"
+ },
+ {
+  "kind": "none",
+  "query": "translations i18n"
+ },
+ {
+  "kind": "none",
+  "query": "PDF import"
+ },
+ {
+  "kind": "none",
+  "query": "mobile app"
+ }
+]

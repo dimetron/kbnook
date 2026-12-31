@@ -48,6 +48,8 @@ Commands:
   notebook list             list the notebooks
   notebook create <id>      create an empty notebook
   notebook check            report broken links, bad frontmatter, gaps; --fix repairs the index
+  notebook eval <file>      ask a list of questions and report those that miss their note
+  notebook report <id>      write the notebook as a static HTML site, one page per note
 
   note write <id>           create a note or replace an existing one
   note read <id>            print a note, its links and backlinks; "index" and "log" are special
@@ -89,7 +91,10 @@ func Run(ctx context.Context, cfg Config, args []string) error {
 	}
 
 	groups := map[string]map[string]func(context.Context, []string) error{
-		"notebook": {"list": a.notebookList, "create": a.notebookCreate, "check": a.notebookCheck},
+		"notebook": {
+			"list": a.notebookList, "create": a.notebookCreate,
+			"check": a.notebookCheck, "eval": a.notebookEval, "report": a.notebookReport,
+		},
 		"note": {
 			"write": a.noteWrite, "read": a.noteRead, "edit": a.noteEdit,
 			"list": a.noteList, "search": a.noteSearch, "delete": a.noteDelete,
@@ -173,15 +178,23 @@ func (f *flags) parse(args []string, min, max int) ([]string, error) {
 	return pos, nil
 }
 
-// open returns the service and the notebook a command works on. The default
-// notebook is created on first use; any other must exist.
-func (a *app) open(ctx context.Context, name string) (*notebook.Service, notebook.NotebookID, error) {
+// service returns the service, opening the store on first use.
+func (a *app) service(ctx context.Context) (*notebook.Service, error) {
 	if a.svc == nil {
 		svc, err := a.Open(ctx)
 		if err != nil {
-			return nil, "", err
+			return nil, err
 		}
 		a.svc = svc
+	}
+	return a.svc, nil
+}
+
+// open returns the service and the notebook a command works on. The default
+// notebook is created on first use; any other must exist.
+func (a *app) open(ctx context.Context, name string) (*notebook.Service, notebook.NotebookID, error) {
+	if _, err := a.service(ctx); err != nil {
+		return nil, "", err
 	}
 	if name == "" || name == string(a.DefaultNotebook) {
 		_, err := a.svc.EnsureNotebook(ctx, a.DefaultNotebook)

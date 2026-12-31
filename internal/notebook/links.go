@@ -35,7 +35,7 @@ var (
 func extractLinks(n Note) []NoteID {
 	var ids []NoteID
 	add := func(target string) {
-		if id, ok := resolveLink(n.ID, target); ok && id != n.ID {
+		if id, ok := ResolveLink(n.ID, target); ok && id != n.ID {
 			ids = append(ids, id)
 		}
 	}
@@ -54,11 +54,14 @@ func extractLinks(n Note) []NoteID {
 	return slices.Compact(ids)
 }
 
-// resolveLink turns a link target found in note from into the ID of the
-// note it names. A target starting with "/" is relative to the bundle root,
-// any other to the directory of from, as OKF specifies.
-func resolveLink(from NoteID, target string) (NoteID, bool) {
-	if urlScheme.MatchString(target) {
+// ResolveLink turns a link target found in note from into the ID of the note
+// it names. A target starting with "/" is relative to the bundle root, any
+// other to the directory of from, as OKF specifies. It reports false for
+// links that leave the bundle, for anchors and other files, and for the
+// bundle's reserved index and log, which are not concept documents. The
+// report and the link graph share it so that both see the same edges.
+func ResolveLink(from NoteID, target string) (NoteID, bool) {
+	if urlScheme.MatchString(target) || strings.HasPrefix(target, "//") {
 		return "", false // an external URL
 	}
 	target, _, _ = strings.Cut(target, "#")

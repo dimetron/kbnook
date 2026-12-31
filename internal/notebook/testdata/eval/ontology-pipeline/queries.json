@@ -1,0 +1,395 @@
+[
+ {
+  "kind": "same",
+  "query": "competency questions",
+  "want": [
+   "practices/competency-questions"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "alternative labels",
+  "want": [
+   "practices/alternative-labels"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "homographs",
+  "want": [
+   "practices/homographs"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "semantic debt",
+  "want": [
+   "practices/semantic-debt"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "term provenance",
+  "want": [
+   "practices/term-provenance"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "vocabulary validation",
+  "want": [
+   "practices/vocabulary-validation"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "controlled vocabulary",
+  "want": [
+   "stages/controlled-vocabulary"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "metadata schema",
+  "want": [
+   "stages/metadata-schema"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "taxonomy broad to narrow",
+  "want": [
+   "stages/taxonomy"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "definitions and scope notes",
+  "want": [
+   "practices/definitions-and-scope-notes"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "SKOS synonyms see also",
+  "retry": "thesaurus related broader narrower",
+  "want": [
+   "stages/thesaurus"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "OWL reasoner classes properties",
+  "retry": "formal ontology inference",
+  "want": [
+   "stages/ontology"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "is-a test hierarchy",
+  "retry": "parent child kind of",
+  "want": [
+   "stages/taxonomy"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "acronym for a term",
+  "retry": "synonyms and abbreviations",
+  "want": [
+   "practices/alternative-labels"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "word with two meanings",
+  "retry": "ambiguous term disambiguation",
+  "want": [
+   "practices/homographs"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "who owns this term",
+  "retry": "term source system owner",
+  "want": [
+   "practices/term-provenance"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "SHACL shapes",
+  "retry": "validate instance data",
+  "want": [
+   "practices/vocabulary-validation"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "qSKOS checks",
+  "retry": "vocabulary lint orphans cycles",
+  "want": [
+   "practices/vocabulary-validation"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "acceptance tests for a model",
+  "retry": "questions the system must answer",
+  "want": [
+   "practices/competency-questions"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "model drifts out of date",
+  "retry": "vocabulary maintenance owner budget",
+  "want": [
+   "practices/semantic-debt"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "glossary of agreed terms",
+  "retry": "one preferred term per concept",
+  "want": [
+   "stages/controlled-vocabulary"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "application profile crosswalk",
+  "retry": "mapping between schemas",
+  "want": [
+   "stages/metadata-schema"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "KG architecture patterns",
+  "retry": "knowledge graph pilot production",
+  "want": [
+   "stages/knowledge-graph"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "TBox ABox CBox",
+  "retry": "ontology building method",
+  "want": [
+   "stages/ontology"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "open world assumption",
+  "retry": "domain and range inference trap",
+  "want": [
+   "stages/ontology"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "where to start with ontologies",
+  "retry": "ontology pipeline stages order",
+  "want": [
+   "overview",
+   "stages/controlled-vocabulary"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "Talisman book summary",
+  "retry": "knowledge engineering framework book",
+  "want": [
+   "overview"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "hidden label misspelling",
+  "retry": "searchable but not shown label",
+  "want": [
+   "practices/alternative-labels"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "how to write a definition",
+  "retry": "define term boundary edge cases",
+  "want": [
+   "practices/definitions-and-scope-notes"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "mine search logs for terms",
+  "retry": "build vocabulary from tags and tickets",
+  "want": [
+   "stages/controlled-vocabulary"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "renamed concept old name",
+  "retry": "former name label",
+  "want": [
+   "practices/alternative-labels"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "descriptive structural administrative fields",
+  "retry": "metadata fields allowed values",
+  "want": [
+   "stages/metadata-schema"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "customer means different things",
+  "retry": "separate concepts same word",
+  "want": [
+   "practices/homographs"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "do I need a full ontology",
+  "retry": "when is SKOS enough",
+  "want": [
+   "stages/thesaurus",
+   "stages/ontology"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "graph database not enough",
+  "retry": "what makes a knowledge graph",
+  "want": [
+   "stages/knowledge-graph"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "what to leave out of scope",
+  "retry": "scope questions for a model",
+  "want": [
+   "practices/competency-questions"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "coverage model sources",
+  "retry": "use cases standards existing vocabularies",
+  "want": [
+   "stages/taxonomy"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "merge sources spreadsheet origin date",
+  "retry": "provenance columns before merging",
+  "want": [
+   "practices/term-provenance"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "scope note for LLM classification",
+  "retry": "usage note language model rule",
+  "want": [
+   "practices/definitions-and-scope-notes"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "taxonomy versus thesaurus",
+  "retry": "hierarchy versus synonyms and related",
+  "want": [
+   "stages/taxonomy",
+   "stages/thesaurus"
+  ]
+ },
+ {
+  "kind": "none",
+  "query": "RDF triple store"
+ },
+ {
+  "kind": "none",
+  "query": "SPARQL queries"
+ },
+ {
+  "kind": "none",
+  "query": "ontology alignment merging"
+ },
+ {
+  "kind": "none",
+  "query": "Protégé editor"
+ },
+ {
+  "kind": "none",
+  "query": "named entity recognition"
+ },
+ {
+  "kind": "none",
+  "query": "GraphRAG retrieval"
+ },
+ {
+  "kind": "none",
+  "query": "Neo4j Cypher"
+ },
+ {
+  "kind": "none",
+  "query": "schema.org markup"
+ },
+ {
+  "kind": "none",
+  "query": "Dublin Core elements"
+ },
+ {
+  "kind": "none",
+  "query": "entity resolution deduplication"
+ },
+ {
+  "kind": "none",
+  "query": "Wikidata linking"
+ },
+ {
+  "kind": "none",
+  "query": "library catalogue MARC"
+ },
+ {
+  "kind": "none",
+  "query": "master data management"
+ },
+ {
+  "kind": "none",
+  "query": "multilingual labels translation"
+ },
+ {
+  "kind": "none",
+  "query": "topic modeling clustering"
+ },
+ {
+  "kind": "none",
+  "query": "knowledge graph embeddings"
+ },
+ {
+  "kind": "none",
+  "query": "Dewey decimal classification"
+ },
+ {
+  "kind": "none",
+  "query": "data catalog tools"
+ },
+ {
+  "kind": "none",
+  "query": "ISO 25964 standard"
+ },
+ {
+  "kind": "none",
+  "query": "fine-tuning on ontology"
+ }
+]

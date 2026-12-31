@@ -1,0 +1,13 @@
+{
+"platforms/kaito":["Kubernetes AI Toolchain Operator"],
+"tools/agent-package-manager":["APM"],
+"techniques/open-weight-models":["open weights"],
+"techniques/coding-agent-swarms":["agent swarms"],
+"techniques/team-of-coding-agents":["agent teams"],
+"techniques/human-in-the-loop-theater":["HITL theater","human-in-the-loop theatre"],
+"techniques/local-coding-models":["local coding assistants"],
+"techniques/agent-plugin-marketplace":["plugin marketplace"],
+"techniques/foundation-models-for-structured-data":["tabular foundation models"],
+"platforms/decision-models":["system one models"],
+"techniques/platform-engineering-product-teams":["platform teams"]
+}
