@@ -1,11 +1,14 @@
 # kbnook Update Log
 
 ## 2026-12-31
+* **Update**: [kbnook architecture](/architecture.md) - notebook report (ADR 12). (claude-code/opus-5.6)
+* **Update**: [Write a notebook as a static HTML report](/adr/0012-write-a-notebook-as-a-static-html-report.md) - Which files a report may replace and remove. (claude-code/opus-5.6)
 * **Update**: [kbnook architecture](/architecture.md) - notebook eval (ADR 13). (claude-code/opus-5.6)
 * **Update**: [kbnook architecture](/architecture.md) - Questions asked as sentences (ADR 13). (claude-code/opus-5.6)
 * **Creation**: [Answer whole-sentence questions and add notebook eval](/adr/0013-answer-whole-sentence-questions-and-add-notebook-eval.md) (claude-code/opus-5.6)
 
 ## 2026-12-30
+* **Creation**: [Write a notebook as a static HTML report](/adr/0012-write-a-notebook-as-a-static-html-report.md) (claude-code/opus-4.5)
 * **Update**: [Say when a search is weak and add no alternative labels](/adr/0011-say-when-a-search-is-weak-and-add-no-alternative-labels.md) - Say which run the figures are from. (claude-code/opus-5.6)
 * **Update**: [kbnook architecture](/architecture.md) - Weak results and the retrieval evaluation (ADR 11). (claude-code/opus-5.6)
 * **Creation**: [Say when a search is weak and add no alternative labels](/adr/0011-say-when-a-search-is-weak-and-add-no-alternative-labels.md) (claude-code/opus-5.6)

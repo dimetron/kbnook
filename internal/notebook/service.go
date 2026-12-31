@@ -447,6 +447,14 @@ func (s *Service) ListNotes(ctx context.Context, nb NotebookID, p ListParams) ([
 	return paginate(notes, p.Page)
 }
 
+// AllNotes returns every note of a notebook from one listing: what an export
+// needs, where pages read one after another could repeat or miss a note that
+// is created or deleted in between. It is not a snapshot: a note replaced
+// while the others are read is returned as it was or as it became.
+func (s *Service) AllNotes(ctx context.Context, nb NotebookID) ([]Note, error) {
+	return s.load(ctx, nb)
+}
+
 func matches(n Note, typ, tag string) bool {
 	if typ != "" && !strings.EqualFold(n.Type, typ) {
 		return false

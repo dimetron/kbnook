@@ -32,6 +32,7 @@ Standard Go layout: one binary under `cmd/`, everything else under `internal/`.
 cmd/kbnook/          main: flags, wiring, transport selection. No logic.
 internal/notebook/   domain: types, rules, the Store interface it needs. Imports no MCP, no SQL.
 internal/store/      persistence implementing notebook.Store: FS and S3.
+internal/filelock/   locks between processes, for the store and the report.
 internal/mcpserver/  MCP surface: one file per tool group, thin handlers that call internal/notebook.
 internal/cli/        the same operations as shell commands (`kbnook note read ...`), calling internal/notebook.
 docs/                the project's own OKF bundle: architecture and ADRs, written with kbnook.
@@ -68,6 +69,16 @@ gofmt -l cmd internal && go vet ./... && go test -race ./...
 ```
 
 `gofmt -l` prints nothing and the rest passes. `task check` runs the same gate; `task` lists the other commands (`Taskfile.yml`). A change to the MCP surface is also verified over the real protocol with the `mcp-verify` skill.
+
+## Before a pull request
+
+Always have Codex review the committed branch before opening a pull request, and again before pushing more commits to an open one. In Claude Code, run the script behind `/codex:review`, with the PR's base branch as `--base`:
+
+```
+node "<codex plugin root>/scripts/codex-companion.mjs" review --base main
+```
+
+Reproduce each finding. Fix the real ones, each with a test that fails without the fix, then review again until no real finding is left. List in the PR body any finding you leave open and why. If Codex cannot run, say so and ask before opening the PR.
 
 ## Skills
 
