@@ -32,6 +32,7 @@ Standard Go layout: one binary under `cmd/`, everything else under `internal/`.
 cmd/kbnook/          main: flags, wiring, transport selection. No logic.
 internal/notebook/   domain: types, rules, the Store interface it needs. Imports no MCP, no SQL.
 internal/store/      persistence implementing notebook.Store: FS and S3.
+internal/filelock/   locks between processes, for the store and the report.
 internal/mcpserver/  MCP surface: one file per tool group, thin handlers that call internal/notebook.
 internal/cli/        the same operations as shell commands (`kbnook note read ...`), calling internal/notebook.
 docs/                the project's own OKF bundle: architecture and ADRs, written with kbnook.

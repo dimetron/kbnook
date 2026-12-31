@@ -17,9 +17,10 @@ The decisions behind this design are the ADRs in [adr/](/adr/0001-record-archite
 ```
 cmd/kbnook           flags, environment, transport selection, wiring
 internal/mcpserver   the ten MCP tools and the note resource: validate arguments, call the service, shape results and errors
-internal/cli         the same ten operations as shell commands, for people and scripts
+internal/cli         the same ten operations as shell commands, for people and scripts; also check, eval and report
 internal/notebook    the domain: notebooks, notes, OKF encoding, index and log, search, ADRs
 internal/store       persistence: FS (local directory) and S3
+internal/filelock    locks between processes, for the store and the report
 ```
 
 Dependencies point inward: `mcpserver` and `cli` call `notebook`, and `store` implements the `notebook.Store` interface that `notebook` declares. `notebook` imports neither MCP nor a storage driver. Only `cmd/kbnook` knows all three.
@@ -74,6 +75,8 @@ stale_after: 2027-03-20T10:00:00Z
 A shell command such as `kbnook note read <id>` skips step 1 and the protocol: `cli` parses the arguments, calls the same service operation and prints the result as text or, with `--json`, in the shape of the tool result ([ADR 8](/adr/0008-offer-every-tool-as-a-shell-command-too.md)).
 
 `kbnook notebook eval <file>` is a command with no tool too ([ADR 13](/adr/0013-answer-whole-sentence-questions-and-add-notebook-eval.md)): it searches for a list of questions and reports those that miss their note.
+
+`kbnook notebook report <id> --out <dir>` is a command with no tool ([ADR 12](/adr/0012-write-a-notebook-as-a-static-html-report.md)). It writes the notebook as a static HTML site: an index page grouped by directory and one page per note, with markdown rendered, note-to-note links rewritten to the pages they name, and each page ending in its links and backlinks. The HTML is sanitized before it is written, since a note is written by an agent, and the stylesheet is inline so the site opens from `file://`. It lists its pages in `.kbnook-report.json`; the next report replaces those, removes the ones of deleted notes, and touches no other file.
 
 `kbnook notebook check` is a command with no tool (ADR 9, item 3). It reports frontmatter that does not parse, links to missing notes, ADR numbers that repeat or skip, supersession recorded one way only, notes past `stale_after`, and an index that does not match the notes; `--fix` regenerates the index. It exits nonzero when it finds anything, so CI can gate on it, and it is how a directory of markdown copied into a bundle is checked and indexed.
 

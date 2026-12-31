@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/dimetron/kbnook/internal/filelock"
 	"github.com/dimetron/kbnook/internal/notebook"
 )
 
@@ -132,7 +133,7 @@ func (s *FS) lock() (func(), error) {
 	if err != nil {
 		return nil, fmt.Errorf("open lock file: %w", err)
 	}
-	err = lockFile(f)
+	err = filelock.Lock(f)
 	if err == nil {
 		err = s.fails("flock")
 	}
