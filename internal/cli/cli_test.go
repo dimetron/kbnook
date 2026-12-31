@@ -366,3 +366,72 @@ func TestNotebookCheckFixRepairsTheIndex(t *testing.T) {
 		t.Errorf("check --fix = %q, want the index repaired and nothing left", out)
 	}
 }
+
+func TestNotebookEval(t *testing.T) {
+	sh := newShell(t)
+	sh.run("note", "write", "billing", "--body", "Billing retries a failed charge.\n")
+	sh.run("note", "write", "people/ada", "--body", "Ada likes tea.\n")
+
+	good := `[{"kind": "ignored", "query": "failed charge", "want": ["billing"]}, {"query": "kubernetes upgrade", "want": []}]`
+	out, _, err := sh.try(good, "notebook", "eval", "-")
+	if err != nil || !strings.Contains(out, "mine: 2 of 2 questions pass") || strings.Contains(out, "FAIL") {
+		t.Errorf("eval of questions that pass = %q, %v", out, err)
+	}
+
+	// One question misses its note and one that should find nothing does not.
+	bad := filepath.Join(t.TempDir(), "questions.json")
+	if err := os.WriteFile(bad, []byte(`[{"query": "tea", "want": ["billing"]}, {"query": "billing", "want": []}, {"query": "charge", "want": ["billing"]}]`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, _, err = sh.try("", "notebook", "eval", bad)
+	if !errors.Is(err, cli.ErrFoundProblems) {
+		t.Errorf("eval of questions that fail = %v, want ErrFoundProblems", err)
+	}
+	for _, want := range []string{"FAIL  tea", "want  billing", "found people/ada", "want  no note", "1 of 3 questions pass"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("eval output lacks %q:\n%s", want, out)
+		}
+	}
+	if _, _, err := sh.try("", "notebook", "eval", bad, "--min", "33"); err != nil {
+		t.Errorf("eval --min 33 with a third passing = %v, want success", err)
+	}
+
+	out, _, _ = sh.try("", "notebook", "eval", bad, "--json")
+	var v struct {
+		Passed, Total int
+		Answers       []struct {
+			Query string
+			OK    bool
+			Place int
+			Found []string
+		}
+	}
+	if err := json.Unmarshal([]byte(out), &v); err != nil {
+		t.Fatalf("eval --json printed %q: %v", out, err)
+	}
+	if v.Passed != 1 || v.Total != 3 || len(v.Answers) != 3 || v.Answers[0].OK || v.Answers[2].Place != 1 {
+		t.Errorf("eval --json = %+v, want one of three passing, in the order asked", v)
+	}
+
+	for name, tc := range map[string]struct{ in, want string }{
+		"a note that is not there": {`[{"query": "x", "want": ["gone"]}]`, "gone"},
+		"no want":                  {`[{"query": "x", "wants": ["billing"]}]`, "does not say"},
+		"no words":                 {`[{"query": "?", "want": []}]`, "no words"},
+		"no questions":             {`[]`, "no questions"},
+		"not a list":               {`{"query": "x"}`, "JSON list"},
+		"a second list":            {good + good, "more after the list"},
+		"text after the list":      {good + "]", "more after the list"},
+	} {
+		if _, _, err := sh.try(tc.in, "notebook", "eval", "-"); err == nil || errors.Is(err, cli.ErrFoundProblems) || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: error = %v, want one saying %q", name, err, tc.want)
+		}
+	}
+	for _, percent := range []string{"-1", "101"} {
+		if _, _, err := sh.try(good, "notebook", "eval", "-", "--min", percent); err == nil || errors.Is(err, cli.ErrFoundProblems) || !strings.Contains(err.Error(), "--min") {
+			t.Errorf("eval --min %s: error = %v, want one about --min", percent, err)
+		}
+	}
+	if _, _, err := sh.try(good+"\n\n", "notebook", "eval", "-", "--min", "100"); err != nil {
+		t.Errorf("eval of a file that ends in blank lines = %v, want success", err)
+	}
+}

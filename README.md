@@ -96,6 +96,7 @@ kbnook note read ops/retry --version 5f6e3231665136c8           # what it said t
 kbnook note search retry policy
 kbnook note search retry policy --notebooks default,team       # several notebooks at once
 kbnook notebook check --fix                                     # report problems, regenerate the index
+kbnook notebook eval questions.json                             # which questions miss their note
 kbnook note list --prefix adr/
 kbnook adr create "Use plain files" --decision "We store notes as files." --status accepted
 kbnook --notebook team note list --json | jq -r '.notes[].id'
@@ -105,6 +106,7 @@ kbnook --notebook team note list --json | jq -r '.notes[].id'
 |---|---|
 | `notebook list`, `notebook create <id>` | `notebook_list`, `notebook_create` |
 | `notebook check` | none; maintenance, and the way a copied-in bundle gets indexed |
+| `notebook eval <file>` | none; asks a JSON list of `{"query", "want"}` and exits nonzero when notes are not found |
 | `note write <id>`, `note read <id>`, `note edit <id>` | `note_write`, `note_read`, `note_edit` |
 | `note list`, `note search <query>`, `note delete <id>` | `note_list`, `note_search`, `note_delete` |
 | `note history <id>` | no tool; the earlier versions `note_read` lists |

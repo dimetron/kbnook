@@ -19,6 +19,7 @@ okf_version: "0.2"
 * [Close five gaps found by comparing kbnook with kbdb](adr/0009-close-five-gaps-found-by-comparing-kbnook-with-kbdb.md) - We close five of these gaps, in this order, adding no MCP tool and no dependency.
 * [Shape the surface for 2026 clients and add a search index only past a measured threshold](adr/0010-shape-the-surface-for-2026-clients-and-add-a-search-index.md) - We keep the ten tools and lexical search in memory.
 * [Say when a search is weak and add no alternative labels](adr/0011-say-when-a-search-is-weak-and-add-no-alternative-labels.md) - We tell the caller when a search result is weak, keep the evaluation as a test that search changes must pass, and add no alternative labels, typed relations or ontology.
+* [Answer whole-sentence questions and add notebook eval](adr/0013-answer-whole-sentence-questions-and-add-notebook-eval.md) - Search keeps a note that holds few of the query's terms if they are the telling ones, ignores function words, and a command asks a notebook its questions.
 
 # research
 

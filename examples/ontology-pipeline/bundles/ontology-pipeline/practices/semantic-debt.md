@@ -1,9 +1,9 @@
 ---
 type: Concept
 title: Semantic debt
-description: The silent gap that grows between a vocabulary or model and the domain it describes.
+description: The silent gap that grows between a vocabulary or model and the domain it describes. What happens when nobody maintains it.
 tags: [governance, practice]
-generated: { by: claude-code, at: 2026-12-30T22:54:25Z }
+generated: { by: claude-code/opus-5.6, at: 2026-12-31T01:03:13Z }
 ---
 
 # Semantic debt

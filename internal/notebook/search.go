@@ -20,7 +20,8 @@ type Hit struct {
 	// title is the query.
 	Score float64
 	// MatchedTerms are the query terms found in the note, as typed. Fewer
-	// than the query has means a partial match.
+	// than the query has means a partial match. The function words of a
+	// question ("how do we") are not terms.
 	MatchedTerms []string
 	// Snippet is body text around the first match, and Start and End are
 	// the byte range of that match in Note.Body: a citation the caller can
@@ -30,15 +31,16 @@ type Hit struct {
 	Start, End int
 
 	exactTitle bool
+	relevance  float64 // Score, before a title that is the query makes it 1
 }
 
 // SearchParams is a full-text query over one notebook.
 type SearchParams struct {
 	// Query is words and "quoted phrases". Matching is by whole word,
 	// ignoring case and common English endings; an identifier also matches
-	// by its parts (writeIndex, note_search). A note must contain most of
-	// the terms; when no note does, notes containing any of them are
-	// returned instead.
+	// by its parts (writeIndex, note_search). English function words are
+	// ignored outside quotes. A note is returned when it contains most of
+	// the terms or scores at least half of what the best note scores.
 	Query string
 	Type  string // only notes of this OKF type
 	Tag   string // only notes carrying this tag
@@ -59,7 +61,7 @@ func (s *Service) Search(ctx context.Context, nb NotebookID, p SearchParams) ([]
 // notebook's notes, and the hits are merged by score, which is between 0
 // and 1 in every notebook. Each hit names its notebook.
 func (s *Service) SearchNotebooks(ctx context.Context, nbs []NotebookID, p SearchParams) ([]Hit, string, error) {
-	terms := queryTerms(p.Query)
+	terms := contentTerms(queryTerms(p.Query))
 	if len(terms) == 0 {
 		return nil, "", invalid("query", "has no words to search for")
 	}
@@ -67,29 +69,38 @@ func (s *Service) SearchNotebooks(ctx context.Context, nbs []NotebookID, p Searc
 	if len(nbs) == 0 || len(nbs) > MaxSearchNotebooks {
 		return nil, "", invalid("notebooks", "names %d notebooks; name between 1 and %d", len(nbs), MaxSearchNotebooks)
 	}
-	var (
-		tag      = strings.ToLower(p.Tag)
-		titleKey = exactTitleKey(p.Query)
-		hits     []Hit
-	)
+	var hits []Hit
 	for _, nb := range nbs {
 		notes, err := s.load(ctx, nb)
 		if err != nil {
 			return nil, "", err
 		}
-		found := rank(notes, terms, titleKey)
-		found = slices.DeleteFunc(found, func(h Hit) bool { return !matches(h.Note, p.Type, tag) })
-		for i := range found {
-			found[i].Notebook = nb
-		}
-		hits = append(hits, found...)
+		hits = append(hits, find(nb, notes, terms, p)...)
 	}
+	return paginate(bestFirst(hits, terms), p.Page)
+}
+
+// find returns the notes of one notebook that hold any of the terms and pass
+// the filters of p, in no particular order.
+func find(nb NotebookID, notes []Note, terms []term, p SearchParams) []Hit {
+	tag := strings.ToLower(p.Tag)
+	hits := rank(notes, terms, exactTitleKey(p.Query))
+	hits = slices.DeleteFunc(hits, func(h Hit) bool { return !matches(h.Note, p.Type, tag) })
+	for i := range hits {
+		hits[i].Notebook = nb
+	}
+	return hits
+}
+
+// bestFirst drops the hits that match too little of the query and puts the rest
+// in order, best first.
+func bestFirst(hits []Hit, terms []term) []Hit {
 	hits = enoughTerms(hits, len(terms))
 	slices.SortStableFunc(hits, func(a, b Hit) int {
 		return cmp.Or(boolRank(b.exactTitle)-boolRank(a.exactTitle), cmp.Compare(b.Score, a.Score),
 			cmp.Compare(a.Notebook, b.Notebook), cmp.Compare(a.Note.ID, b.Note.ID))
 	})
-	return paginate(hits, p.Page)
+	return hits
 }
 
 // WeakScore is the score below which the best hit may only share a few words
@@ -140,20 +151,27 @@ func boolRank(b bool) int {
 	return 0
 }
 
-// enoughTerms keeps the hits that match enough of the query: every term of
-// a short query, two thirds of a longer one, whose incidental words ("how",
-// "supposed") the right note need not contain. When no hit clears that bar
-// the partial matches are all there is, and they are returned as they are.
+// relevantShare is the share of the best hit's score that keeps a hit holding
+// only some of the query's terms.
+const relevantShare = 0.5
+
+// enoughTerms keeps the hits that match enough of the query: every term of a
+// short query, two thirds of a longer one. A hit with fewer terms stays when
+// it scores at least relevantShare of the best: a question asked as a sentence
+// has incidental words, and a note that happens to hold those must not hide
+// the one that answers it (ADR 13).
 func enoughTerms(hits []Hit, terms int) []Hit {
 	need := terms
 	if terms > 2 {
 		need = (2*terms + 2) / 3
 	}
-	enough := func(h Hit) bool { return len(h.MatchedTerms) >= need }
-	if !slices.ContainsFunc(hits, enough) {
-		return hits
+	var best float64
+	for _, h := range hits {
+		best = max(best, h.relevance)
 	}
-	return slices.DeleteFunc(hits, func(h Hit) bool { return !enough(h) })
+	return slices.DeleteFunc(hits, func(h Hit) bool {
+		return len(h.MatchedTerms) < need && h.relevance < relevantShare*best
+	})
 }
 
 // BM25F parameters. A field's weight multiplies the occurrences found in it:
@@ -248,6 +266,7 @@ func rank(notes []Note, terms []term, titleKey string) []Hit {
 		}
 		h.Score /= maximum
 		h.Score *= 1 + backlinkBoost*min(1, math.Log1p(float64(backlinks[note.ID]))/math.Log1p(backlinksFullMass))
+		h.relevance = h.Score
 		if d.exact {
 			h.Score = 1
 		}
@@ -297,34 +316,109 @@ type term struct {
 	// (RustFS): it then also matches the same letters written as one word
 	// (rustfs).
 	whole string
+	// function is set for a function word typed outside quotes.
+	function bool
 }
 
-// queryTerms splits a query into terms, keeping quoted phrases whole.
+// functionWords are the English words that hold a sentence together and say
+// nothing about its subject: articles, pronouns, prepositions, conjunctions,
+// auxiliary verbs and question words. Negations are left out: they do say
+// something.
+var functionWords = func() map[string]bool {
+	words := make(map[string]bool)
+	for w := range strings.FieldsSeq(`
+		a an the this that these those some any each every such
+		i me my we us our you your he him his she her it its they them their one
+		who whom whose which what when where why how
+		am is are was were be been being do does did doing have has had having
+		can could will would shall should may might must
+		of in on at by for from to into onto with about as over under between
+		through during after before than via per
+		and or but if so then because while whether
+		there here just also too very really actually
+	`) {
+		words[w] = true
+	}
+	return words
+}()
+
+// isFunctionWord reports whether a word of a query, as typed, is a function
+// word, alone or contracted (what's). One in capitals is not: it is a name
+// (IT, WHO), also as a possessive (WHO's).
+func isFunctionWord(word string) bool {
+	word = strings.TrimFunc(word, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	if lower := strings.ToLower(word); strings.HasSuffix(lower, "n't") || strings.HasSuffix(lower, "n’t") {
+		return false // can't is not can
+	}
+	if i := strings.IndexAny(word, "'’"); i > 0 {
+		word = word[:i]
+	}
+	if len(word) > 1 && word == strings.ToUpper(word) {
+		return false
+	}
+	return functionWords[strings.ToLower(word)]
+}
+
+// withoutPossessive returns a word of a query without the 's at its end, which
+// would make it a phrase that only the same possessive matches: a question
+// about Ada's role is about Ada.
+func withoutPossessive(word string) string {
+	trimmed := strings.TrimRightFunc(word, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	for _, ending := range []string{"'s", "’s", "'S", "’S"} {
+		if base, ok := strings.CutSuffix(trimmed, ending); ok {
+			return base
+		}
+	}
+	return word
+}
+
+// contentTerms returns the terms that say what a query is about: all but its
+// function words, or all of them when it has nothing else.
+func contentTerms(terms []term) []term {
+	var content []term
+	for _, t := range terms {
+		if !t.function {
+			content = append(content, t)
+		}
+	}
+	if len(content) == 0 {
+		return terms
+	}
+	return content
+}
+
+// queryTerms splits a query into terms, keeping quoted phrases whole and
+// marking function words.
 func queryTerms(q string) []term {
 	var terms []term
-	add := func(text string) {
-		toks := tokenize(text)
+	add := func(text, words string, function bool) {
+		toks := tokenize(words)
 		if len(toks) == 0 {
 			return
 		}
-		t := term{text: strings.ToLower(text)}
+		t := term{text: strings.ToLower(text), function: function}
 		for _, tok := range toks {
 			t.words = append(t.words, tok.text)
 		}
 		if toks[0].wholeEnd == toks[len(toks)-1].end {
 			t.whole = toks[0].whole
 		}
-		if !slices.ContainsFunc(terms, func(other term) bool { return slices.Equal(other.words, t.words) }) {
+		i := slices.IndexFunc(terms, func(other term) bool { return slices.Equal(other.words, t.words) })
+		if i < 0 {
 			terms = append(terms, t)
+			return
 		}
+		// Named once, in capitals or quotes, it is a name throughout.
+		terms[i].function = terms[i].function && function
 	}
 	for i, part := range strings.Split(q, `"`) {
 		if i%2 == 1 { // inside quotes
-			add(strings.Join(strings.Fields(part), " "))
+			phrase := strings.Join(strings.Fields(part), " ")
+			add(phrase, phrase, false)
 			continue
 		}
 		for _, word := range strings.Fields(part) {
-			add(word)
+			add(word, withoutPossessive(word), isFunctionWord(word))
 		}
 	}
 	return terms

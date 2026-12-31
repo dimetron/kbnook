@@ -59,8 +59,9 @@ func (h *handlers) registerNotes(s *mcp.Server) {
 		Description: "Full-text search over the notes of one notebook, or of several named in notebooks. " +
 			policySearch + " " +
 			"Matches whole words and \"quoted phrases\" in titles, descriptions, tags, IDs and bodies, ignoring case and common English endings (retry finds retries); an identifier is also found by its parts (index finds writeIndex). " +
-			"Hits are ranked so that rare words and matches in the title count most. A note must contain most of the query's terms; if none does, notes containing any term are returned, and matched_terms shows which. " +
+			"Hits are ranked so that rare words and matches in the title count most. A note is returned when it contains most of the query's terms or scores at least half of the best hit; matched_terms shows which terms it has. " +
 			"The search is lexical, not semantic: it does not look inside words (kube does not find kubernetes), so use the full word. " +
+			"Name the subject in a few words rather than asking a whole sentence; a sentence finds the same notes, with its function words (how, do, the) ignored outside quotes, but scores lower and is more often marked weak. " +
 			"weak=true means the result may not answer the query: check the hits, and if they do not, search once more in other words (a synonym, the long form of an acronym) before concluding that nothing is recorded. " +
 			"Each hit has a snippet, the byte range of the match in the body, and a link to the note as a resource; call note_read for the full note. " +
 			`Example: {"query": "deploy \"rollback plan\"", "notebooks": ["agent-a", "team-platform"], "limit": 5}`,

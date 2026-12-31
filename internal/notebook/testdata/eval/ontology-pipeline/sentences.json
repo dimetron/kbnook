@@ -1,0 +1,260 @@
+[
+ {
+  "kind": "question",
+  "query": "How do I decide whether two terms are one concept with a synonym?",
+  "want": [
+   "practices/alternative-labels",
+   "stages/controlled-vocabulary"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What should I do when sales and finance use the same word differently?",
+  "want": [
+   "practices/homographs"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "How can I tell whether a taxonomy child truly belongs under its parent?",
+  "want": [
+   "stages/taxonomy"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What is semantic debt and how do we stop it building up?",
+  "want": [
+   "practices/semantic-debt"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Which automated checks should run on a vocabulary before every release?",
+  "want": [
+   "practices/vocabulary-validation"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What makes a good competency question compared with a vague goal?",
+  "want": [
+   "practices/competency-questions"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Why does a missing fact in an OWL model not mean it is false?",
+  "want": [
+   "stages/ontology"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "How many questions should a knowledge graph pilot answer before going to production?",
+  "want": [
+   "stages/knowledge-graph"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Which SKOS property records that two concepts are merely related?",
+  "want": [
+   "stages/thesaurus"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Is a thesaurus enough context for an AI system, or do we need more?",
+  "want": [
+   "stages/thesaurus"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Where should I record who owns a term and where it came from?",
+  "want": [
+   "practices/term-provenance"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "How should a scope note for a confusing concept be worded?",
+  "want": [
+   "practices/definitions-and-scope-notes"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What does an application profile contain when several schemas will not merge?",
+  "want": [
+   "stages/metadata-schema"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Which sources should I harvest terms from when building a first vocabulary?",
+  "want": [
+   "stages/controlled-vocabulary"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Where do common misspellings go so people still find the concept?",
+  "want": [
+   "practices/alternative-labels"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What are the six stages the book recommends, in order?",
+  "want": [
+   "overview"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What happens to the name of a retired concept in search?",
+  "want": [
+   "practices/alternative-labels"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Why do domain and range declarations fail to validate my data?",
+  "want": [
+   "stages/ontology"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "How are the CBox, TBox and ABox used when building an ontology?",
+  "want": [
+   "stages/ontology"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What are the knowledge graph patterns and what does each one give up?",
+  "want": [
+   "stages/knowledge-graph"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Does a clean validation report prove that the vocabulary is actually useful?",
+  "want": [
+   "practices/vocabulary-validation",
+   "practices/competency-questions"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "How is a user question resolved to a concept during taxonomy retrieval?",
+  "want": [
+   "stages/taxonomy"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What should a definition avoid when it explains a term?",
+  "want": [
+   "practices/definitions-and-scope-notes"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Why should teams not start with a knowledge graph straight away?",
+  "want": [
+   "overview"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "How do I write a precise definition for a date field?",
+  "want": [
+   "stages/metadata-schema"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Should we keep our competency questions after the model is finished?",
+  "want": [
+   "practices/competency-questions"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "How do failed searches turn into vocabulary changes over time?",
+  "want": [
+   "practices/semantic-debt"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Are a glossary and a data dictionary the same as a controlled vocabulary?",
+  "want": [
+   "stages/controlled-vocabulary"
+  ]
+ },
+ {
+  "kind": "question-none",
+  "query": "What SPARQL query returns all narrower concepts of a given term?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "How do I convert an Excel taxonomy into SKOS Turtle automatically?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "Which commercial tools does the book compare for managing taxonomies?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "How do I choose a reasoner such as HermiT or Pellet?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "What is the recommended number of top-level categories in a taxonomy?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "How should multilingual labels be handled across several languages?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "What is a realistic budget for building an enterprise ontology?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "How do I align my ontology with Schema.org or FIBO?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "What training data do I need to fine-tune a classifier from a taxonomy?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "How do I model time-dependent relationships between entities in an ontology?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "How do I deduplicate entities across graph sources using record linkage?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "Which graph database should I load my RDF triples into?",
+  "want": []
+ }
+]

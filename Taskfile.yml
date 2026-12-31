@@ -96,8 +96,10 @@ tasks:
       - go test -race -count=1 -run 'TestS3|TestE2E' -v ./internal/store ./cmd/kbnook
 
   eval:
-    desc: Print how well search finds notes on the example notebooks (ADR 11)
-    cmd: go test ./internal/notebook -count=1 -run TestEval -v
+    desc: Print how well search finds notes on the example notebooks (ADR 11, ADR 13)
+    cmds:
+      - go test ./internal/notebook -count=1 -run TestEval -v
+      - go run ./cmd/kbnook --data examples/ontology-pipeline --notebook ontology-pipeline notebook eval examples/ontology-pipeline/questions.json
 
   fuzz:
     desc: 'Fuzz the frontmatter parser; FUZZTIME sets how long, e.g. task fuzz FUZZTIME=2m'

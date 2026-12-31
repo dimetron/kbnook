@@ -1,0 +1,260 @@
+[
+ {
+  "kind": "question",
+  "query": "How does okf stop an agent from forging a human verification?",
+  "want": [
+   "architecture/security-boundaries"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What score must a bundle reach before it can be pulled from the registry?",
+  "want": [
+   "architecture/bundle-quality-scorecards"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Which governance level should mark code that nobody may edit during a migration?",
+  "want": [
+   "architecture/governance-model"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "How do I find every note governing a source file before editing it?",
+  "want": [
+   "architecture/governance-model"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "How are index conflicts resolved when two devices create different notes in one folder?",
+  "want": [
+   "architecture/semantic-bookkeeping-merge"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What encryption does the hub use and how is the key derived?",
+  "want": [
+   "architecture/zero-knowledge-vault-sync"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Why was Go chosen over Python or Node for the tooling?",
+  "want": [
+   "architecture/tooling-decision"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "How does a local project note override one with the same ID from a vendor bundle?",
+  "want": [
+   "architecture/registry-and-vendor-layering"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Are unknown frontmatter list fields preserved as lists when a note is updated?",
+  "want": [
+   "architecture/metadata-roundtrip"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Why does search treat short tokens like ci differently from longer ones?",
+  "want": [
+   "architecture/search-tokenization"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What happens when a deprecated note names its replacement?",
+  "want": [
+   "architecture/okf-v03-conformance"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Why were the standalone starter pack zip archives dropped from releases?",
+  "want": [
+   "architecture/starter-pack-retirement"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "How do I pass an optional bundle path together with command flags?",
+  "want": [
+   "architecture/cli-argument-boundary"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Is retrying a relate call with the same target and description safe?",
+  "want": [
+   "architecture/relationship-identity"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What are the five layers and which one does the LLM never handle?",
+  "want": [
+   "architecture/layers"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What steps must I follow when adding a new CLI flag or MCP tool?",
+  "want": [
+   "convention/command-mutation-checklist"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Which testing and dependency rules apply to Go code contributions?",
+  "want": [
+   "convention/coding-standards"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Which branch should my pull request target?",
+  "want": [
+   "convention/contributing"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "How does the 400 token cap on the agent instructions file work?",
+  "want": [
+   "convention/dual-memory-architecture"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What is the read-before-write sequence an agent follows after finishing a task?",
+  "want": [
+   "convention/lifecycle"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "How should MCP tool arguments be treated when they may carry prompt injection?",
+  "want": [
+   "convention/mcp-agent-safety"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "What are the ten guarantees agents make about persistent project memory?",
+  "want": [
+   "convention/principles"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Can an agent run git commit and git tag while preparing a release?",
+  "want": [
+   "convention/release-procedure"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Which static analyzers run as part of the security audit?",
+  "want": [
+   "convention/security-audit"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Why keep memory in git files instead of a vector database?",
+  "want": [
+   "project/value-proposition",
+   "project/overview"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "How do I change a note's status or expiry date through the CLI?",
+  "want": [
+   "requirements/mutation-metadata"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "Which roadmap phase added registry pulls and the lockfile?",
+  "want": [
+   "roadmap/milestones",
+   "architecture/registry-and-vendor-layering"
+  ]
+ },
+ {
+  "kind": "question",
+  "query": "How do concurrent writers avoid silently overwriting each other in one bundle?",
+  "want": [
+   "architecture/security-boundaries"
+  ]
+ },
+ {
+  "kind": "question-none",
+  "query": "Does okf ship a graphical web editor for browsing bundles?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "How do I migrate existing memories from Mem0 into a bundle?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "What is the monthly price of the hosted registry?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "How do I enable single sign-on for the memory hub?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "How do I install okf through winget or Chocolatey on Windows?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "How do I schedule nightly reindexing of a bundle with cron?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "What is the rate limit for the registry API?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "How do I rotate the vault master password without re-encrypting everything?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "How does okf integrate with Obsidian for graph view?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "How do I export a bundle into a PDF handbook?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "Can I set per-user edit permissions on individual concepts in the hub?",
+  "want": []
+ },
+ {
+  "kind": "question-none",
+  "query": "How do I delete a vault from the hub server?",
+  "want": []
+ }
+]
