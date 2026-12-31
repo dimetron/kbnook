@@ -406,6 +406,16 @@ func TestSearch(t *testing.T) {
 			}
 		}
 	})
+	t.Run("a negation is a term", func(t *testing.T) {
+		svc, _ := newService(t)
+		write(t, svc, "limits", "Users can't delete a notebook.\n")
+		for _, query := range []string{"users can't delete", "users can’t delete"} {
+			hits, _, err := svc.Search(ctx, nb, notebook.SearchParams{Query: query})
+			if err != nil || len(hits) != 1 || len(hits[0].MatchedTerms) != 3 {
+				t.Errorf("Search(%q) = %+v, err %v; want limits, matching all three words", query, hits, err)
+			}
+		}
+	})
 	t.Run("a word asked for by name counts even after the same word in passing", func(t *testing.T) {
 		svc, _ := newService(t)
 		write(t, svc, "who", "The WHO gives grants.\n")
