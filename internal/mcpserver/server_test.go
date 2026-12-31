@@ -118,6 +118,36 @@ func TestToolsAreListedWithTruthfulAnnotations(t *testing.T) {
 	}
 }
 
+// A search says when its result may not answer the query, so that
+// the model rephrases instead of settling for notes that share a word.
+func TestSearchSaysWhenItIsWeak(t *testing.T) {
+	cs := connect(t, newService(t), "agent-a")
+	for _, id := range []string{"billing", "billing-errors"} {
+		call(t, cs, "note_write", args{"id": id, "body": "Billing retries a failed charge.\n"})
+	}
+	for _, tc := range []struct {
+		name  string
+		in    args
+		weak  bool
+		empty bool
+	}{
+		{"an answer", args{"query": "billing"}, false, false},
+		{"one shared word out of three", args{"query": "failed kubernetes upgrade"}, true, false},
+		{"nothing found", args{"query": "zebra"}, true, true},
+		{"a later page is not judged", args{"query": "failed kubernetes upgrade", "limit": 1, "cursor": "1"}, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out := call(t, cs, "note_search", tc.in)
+			if weak := out["weak"] == true; weak != tc.weak {
+				t.Errorf("weak = %v, want %v; hits = %v", weak, tc.weak, out["hits"])
+			}
+			if empty := len(out["hits"].([]any)) == 0; empty != tc.empty {
+				t.Errorf("hits = %v, want empty: %v", out["hits"], tc.empty)
+			}
+		})
+	}
+}
+
 func TestNoteLifecycleOverMCP(t *testing.T) {
 	cs := connect(t, newService(t), "agent-a")
 

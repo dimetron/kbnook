@@ -3,7 +3,7 @@ type: Reference
 title: kbnook architecture
 description: "How kbnook is put together: packages, data layout, request flow and limits."
 tags: [architecture]
-generated: { by: claude-code/opus-5.5, at: 2026-12-24T02:49:16Z }
+generated: { by: claude-code/opus-5.6, at: 2026-12-30T22:53:03Z }
 ---
 
 # Purpose
@@ -103,4 +103,4 @@ HTTP also serves `GET /healthz`, which needs no token.
 - Notebooks isolate data, not principals: any caller of a server can name any notebook.
 - One server process per data directory; several replicas need S3.
 - A note body is at most 1 MiB. Search and listing are linear in the size of one notebook.
-- Search is lexical: BM25F over whole words, computed for each query from the notes in memory, over one notebook or up to eight named in the call ([ADR 9](/adr/0009-close-five-gaps-found-by-comparing-kbnook-with-kbdb.md), items 4 and 5). Links are untyped and there is no ontology. There is no rename, no notebook deletion and no source ingestion ([ADR 5](/adr/0005-keep-the-mcp-surface-to-ten-tools.md)).
+- Search is lexical: BM25F over whole words, computed for each query from the notes in memory, over one notebook or up to eight named in the call ([ADR 9](/adr/0009-close-five-gaps-found-by-comparing-kbnook-with-kbdb.md), items 4 and 5). A result is marked `weak` when nothing was found or its best hit scores below 0.5; `task eval` measures that and the ranking on real notebooks ([ADR 11](/adr/0011-say-when-a-search-is-weak-and-add-no-alternative-labels.md)). Links are untyped and there is no ontology. There is no rename, no notebook deletion and no source ingestion ([ADR 5](/adr/0005-keep-the-mcp-surface-to-ten-tools.md)).

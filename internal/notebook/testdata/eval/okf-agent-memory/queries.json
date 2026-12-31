@@ -1,0 +1,398 @@
+[
+ {
+  "kind": "same",
+  "query": "5-layer system architecture",
+  "want": [
+   "architecture/layers"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "bundle quality scorecards",
+  "want": [
+   "architecture/bundle-quality-scorecards"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "release procedure runbook",
+  "want": [
+   "convention/release-procedure"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "CLI optional path boundary",
+  "want": [
+   "architecture/cli-argument-boundary"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "dual-memory agent architecture",
+  "want": [
+   "convention/dual-memory-architecture"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "knowledge lifecycle review workflow",
+  "want": [
+   "convention/lifecycle"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "relationship identity",
+  "want": [
+   "architecture/relationship-identity"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "zero-knowledge vault sync",
+  "want": [
+   "architecture/zero-knowledge-vault-sync"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "unicode deterministic search",
+  "want": [
+   "architecture/search-tokenization"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "MCP tool security untrusted input",
+  "want": [
+   "convention/mcp-agent-safety",
+   "architecture/security-boundaries"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "okf.lock lockfile",
+  "retry": "dependency pinning vendor bundles",
+  "want": [
+   "architecture/registry-and-vendor-layering"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "starter pack download",
+  "retry": "okf bootstrap scaffolding",
+  "want": [
+   "architecture/starter-pack-retirement"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "BM25 ranking",
+  "retry": "search scoring tokens",
+  "want": [
+   "architecture/search-tokenization",
+   "architecture/tooling-decision"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "why Go instead of Python",
+  "retry": "language choice for CLI",
+  "want": [
+   "architecture/tooling-decision"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "constraint hold context",
+  "retry": "governance levels agent authority",
+  "want": [
+   "architecture/governance-model"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "code_refs file binding",
+  "retry": "which docs govern this file",
+  "want": [
+   "architecture/governance-model"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "AES-256 encryption",
+  "retry": "client-side encryption sync",
+  "want": [
+   "architecture/zero-knowledge-vault-sync"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "merge conflicts syncing index",
+  "retry": "index.md log.md merge hub",
+  "want": [
+   "architecture/semantic-bookkeeping-merge",
+   "architecture/zero-knowledge-vault-sync"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "path traversal symlink escape",
+  "retry": "directory confinement CWE-22",
+  "want": [
+   "architecture/security-boundaries"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "concurrent writes lock",
+  "retry": "lost update optimistic concurrency",
+  "want": [
+   "architecture/security-boundaries"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "protected concept human only edits",
+  "retry": "x-okf-memory-protected flag",
+  "want": [
+   "architecture/security-boundaries"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "forged human verification",
+  "retry": "agent cannot mark verified by human",
+  "want": [
+   "architecture/security-boundaries"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "AGENTS.md token budget",
+  "retry": "agent instruction size cap",
+  "want": [
+   "convention/dual-memory-architecture"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "push vs pull memory",
+  "retry": "working memory versus domain memory",
+  "want": [
+   "convention/dual-memory-architecture"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "how to cut a release",
+  "retry": "release checklist tag",
+  "want": [
+   "convention/release-procedure"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "custom frontmatter fields survive update",
+  "retry": "unknown keys preserved serialization",
+  "want": [
+   "architecture/metadata-roundtrip"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "pre-commit checks make check",
+  "retry": "quality gate before PR",
+  "want": [
+   "convention/coding-standards",
+   "convention/contributing"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "TDD and clean code rules",
+  "retry": "red green refactor go",
+  "want": [
+   "convention/coding-standards"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "gosec govulncheck",
+  "retry": "static security scanning",
+  "want": [
+   "convention/security-audit"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "adding a new CLI flag",
+  "retry": "adding MCP tool checklist",
+  "want": [
+   "convention/command-mutation-checklist"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "which branch for pull requests",
+  "retry": "develop main branching",
+  "want": [
+   "convention/contributing"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "stale_after review date",
+  "retry": "concept expiry deadline",
+  "want": [
+   "requirements/mutation-metadata"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "git freshness last touched",
+  "retry": "staleness detection",
+  "want": [
+   "architecture/okf-v03-conformance"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "trust tier human-reviewed",
+  "retry": "verified versus generated levels",
+  "want": [
+   "architecture/okf-v03-conformance",
+   "architecture/bundle-quality-scorecards"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "superseded_by replacement",
+  "retry": "deprecated concept forwarding",
+  "want": [
+   "architecture/okf-v03-conformance"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "quality grade A-F",
+  "retry": "minimum score threshold pull",
+  "want": [
+   "architecture/bundle-quality-scorecards"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "why not a vector database",
+  "retry": "advantages over embeddings memory",
+  "want": [
+   "project/value-proposition"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "what is this project",
+  "retry": "OKF agent memory introduction",
+  "want": [
+   "project/overview"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "project phases timeline",
+  "retry": "what is planned next",
+  "want": [
+   "roadmap/milestones"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "search before write rule",
+  "retry": "agent memory ground rules",
+  "want": [
+   "convention/principles",
+   "convention/lifecycle"
+  ]
+ },
+ {
+  "kind": "none",
+  "query": "semantic vector search"
+ },
+ {
+  "kind": "none",
+  "query": "OAuth login authentication"
+ },
+ {
+  "kind": "none",
+  "query": "Postgres schema"
+ },
+ {
+  "kind": "none",
+  "query": "Kubernetes helm chart"
+ },
+ {
+  "kind": "none",
+  "query": "LangChain integration"
+ },
+ {
+  "kind": "none",
+  "query": "RAG chunking strategy"
+ },
+ {
+  "kind": "none",
+  "query": "Obsidian plugin"
+ },
+ {
+  "kind": "none",
+  "query": "Windows installer MSI"
+ },
+ {
+  "kind": "none",
+  "query": "graph visualization web UI"
+ },
+ {
+  "kind": "none",
+  "query": "key rotation vault"
+ },
+ {
+  "kind": "none",
+  "query": "RBAC access control"
+ },
+ {
+  "kind": "none",
+  "query": "Python bindings"
+ },
+ {
+  "kind": "none",
+  "query": "GDPR data deletion"
+ },
+ {
+  "kind": "none",
+  "query": "OpenTelemetry tracing"
+ },
+ {
+  "kind": "none",
+  "query": "Notion import"
+ },
+ {
+  "kind": "none",
+  "query": "usage telemetry metrics"
+ },
+ {
+  "kind": "none",
+  "query": "merge two bundles"
+ },
+ {
+  "kind": "none",
+  "query": "LLM reranking"
+ },
+ {
+  "kind": "none",
+  "query": "Docker image"
+ },
+ {
+  "kind": "none",
+  "query": "Chrome extension"
+ }
+]
