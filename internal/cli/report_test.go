@@ -983,31 +983,51 @@ func TestNotebookReportDoesNotWriteThroughLinks(t *testing.T) {
 }
 
 // A report killed between writing a page and renaming it leaves the page under
-// a temporary name. The next one removes it: it may be of a note deleted since.
-func TestNotebookReportRemovesTemporaryPagesOfOneThatWasKilled(t *testing.T) {
+// the temporary name it listed. The next one removes it, since it may be of a
+// note deleted since, and no other file that is only named like it.
+func TestNotebookReportRemovesTheTemporaryPageOfOneThatWasKilled(t *testing.T) {
 	sh := newShell(t)
 	sh.run("note", "write", "a", "--body", "A.\n")
-	out := filepath.Join(t.TempDir(), "site")
-	sh.run("notebook", "report", "mine", "--out", out)
-	left := filepath.Join(out, ".kbnook-report-ABCDEFGHIJKLMNOPQRSTUVWXYZ.tmp")
-	others := []string{
-		filepath.Join(out, ".kbnook-report-notes.tmp"),
-		filepath.Join(out, "ABCDEFGHIJKLMNOPQRSTUVWXYZ.tmp"),
+	const left, other = ".kbnook-report-ABCDEFGHIJKLMNOPQRSTUVWXYZ.tmp", ".kbnook-report-ZYXWVUTSRQPONMLKJIHGFEDCBA.tmp"
+	report := func(t *testing.T, list string) (string, error) {
+		out := t.TempDir()
+		files := map[string]string{left: "text", other: "text"}
+		if list != "" {
+			files[".kbnook-report.json"] = list
+		}
+		for name, data := range files {
+			if err := os.WriteFile(filepath.Join(out, name), []byte(data), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		_, _, err := sh.try("", "notebook", "report", "mine", "--out", out)
+		return out, err
 	}
-	for _, name := range append([]string{left}, others...) {
-		if err := os.WriteFile(name, []byte("text"), 0o644); err != nil {
+	t.Run("listed", func(t *testing.T) {
+		out, err := report(t, `{"notebook": "mine", "pages": [], "temporary": "`+left+`"}`)
+		if err != nil {
 			t.Fatal(err)
 		}
-	}
-	sh.run("notebook", "report", "mine", "--out", out)
-	if _, err := os.Lstat(left); !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("the temporary page is still there (%v)", err)
-	}
-	for _, name := range others {
-		if _, err := os.Lstat(name); err != nil {
-			t.Errorf("a file no report wrote is gone: %v", err)
+		if _, err := os.Lstat(filepath.Join(out, left)); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("the temporary page is still there (%v)", err)
 		}
-	}
+		readFile(t, filepath.Join(out, other))
+		if list := readFile(t, filepath.Join(out, ".kbnook-report.json")); strings.Contains(list, "temporary") {
+			t.Errorf("a report that finished lists a temporary file: %s", list)
+		}
+	})
+	t.Run("not listed", func(t *testing.T) {
+		out, err := report(t, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		readFile(t, filepath.Join(out, left))
+	})
+	t.Run("a list that names another file", func(t *testing.T) {
+		if _, err := report(t, `{"notebook": "mine", "pages": [], "temporary": "notes.txt"}`); err == nil || !strings.Contains(err.Error(), "notes.txt") {
+			t.Errorf("error = %v, want one about notes.txt", err)
+		}
+	})
 }
 
 // errHook is a context that calls hook whenever it is asked for its error,
@@ -1026,11 +1046,14 @@ func TestNotebookReportKeepsAFileCreatedWhileItRuns(t *testing.T) {
 	sh.run("note", "write", "a", "--body", "A.\n")
 	out := t.TempDir()
 	page := filepath.Join(out, "a.html")
+	var list string
 	ctx := errHook{t.Context(), func() {
 		// The list of pages is there once the check has passed.
-		if _, err := os.Stat(filepath.Join(out, ".kbnook-report.json")); err != nil {
+		data, err := os.ReadFile(filepath.Join(out, ".kbnook-report.json"))
+		if err != nil {
 			return
 		}
+		list = string(data)
 		if err := os.WriteFile(page, []byte("mine"), 0o644); err != nil {
 			t.Error(err)
 		}
@@ -1045,6 +1068,9 @@ func TestNotebookReportKeepsAFileCreatedWhileItRuns(t *testing.T) {
 	}, []string{"notebook", "report", "mine", "--out", out})
 	if err == nil || !strings.Contains(err.Error(), "no report wrote it") {
 		t.Errorf("error = %v, want one about a file no report wrote", err)
+	}
+	if !strings.Contains(list, `"temporary": ".kbnook-report-`) {
+		t.Errorf("a running report lists no temporary file: %s", list)
 	}
 	if got := readFile(t, page); got != "mine" {
 		t.Errorf("a.html = %q, want the other program's", got)

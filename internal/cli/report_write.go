@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -46,6 +47,9 @@ type manifest struct {
 	// sums. It is there while the report runs and after one that did not finish:
 	// a file with that content is a page of a report, and any other is not.
 	Pending map[string]string `json:"pending,omitempty"`
+	// Temporary is the name under which that report writes each page before
+	// renaming it, so the next one can remove what it left there.
+	Temporary string `json:"temporary,omitempty"`
 }
 
 // openReport opens the directory of a report, creating it if needed, and waits
@@ -108,12 +112,12 @@ func (s *reportSite) write(ctx context.Context, root *os.Root) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := removeTemporary(root); err != nil {
+	if err := removeTemporary(root, old.Temporary); err != nil {
 		return err
 	}
 	// Until the end the manifest lists the pages that stay and, as pending, those
 	// that come and go, so a report that is interrupted can be written again.
-	m := manifest{Notebook: nb, Dirs: old.Dirs, Pending: make(map[string]string, len(pages))}
+	m := manifest{Notebook: nb, Dirs: old.Dirs, Pending: make(map[string]string, len(pages)), Temporary: newTemporary()}
 	for _, name := range pages {
 		m.Pending[name] = sumOf(s.Files[name])
 	}
@@ -160,7 +164,7 @@ func (s *reportSite) write(ctx context.Context, root *os.Root) error {
 		if ours[name] {
 			put = replaceFile
 		}
-		if err := put(root, name, s.Files[name]); err != nil {
+		if err := put(root, m.Temporary, name, s.Files[name]); err != nil {
 			return err
 		}
 	}
@@ -265,6 +269,9 @@ func readManifest(root *os.Root) (manifest, error) {
 			return manifest{}, fmt.Errorf("%s lists %q, which no report writes; write the report to another directory", filepath.Join(root.Name(), manifestName), name)
 		}
 	}
+	if m.Temporary != "" && !isTemporary(m.Temporary) {
+		return manifest{}, fmt.Errorf("%s lists the temporary file %q, which no report writes; write the report to another directory", filepath.Join(root.Name(), manifestName), m.Temporary)
+	}
 	for _, dir := range m.Dirs {
 		if !isPagePath(dir + "/a.html") {
 			return manifest{}, fmt.Errorf("%s lists the directory %q, which no report makes; write the report to another directory", filepath.Join(root.Name(), manifestName), dir)
@@ -290,7 +297,7 @@ func writeManifest(root *os.Root, m manifest) error {
 	if err != nil {
 		return fmt.Errorf("listing the pages: %w", err)
 	}
-	return replaceFile(root, manifestName, append(data, '\n'))
+	return replaceFile(root, newTemporary(), manifestName, append(data, '\n'))
 }
 
 // checkPages reports why the pages cannot be written, or those of the old
@@ -404,26 +411,27 @@ func missing(err error) bool {
 	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR)
 }
 
-// removeTemporary removes the temporary files of a report that was killed
-// before it renamed them: they hold the text of notes, perhaps of deleted ones.
-// The caller holds the lock, so no report is still writing one.
-func removeTemporary(root *os.Root) error {
-	entries, err := fs.ReadDir(root.FS(), ".")
-	if err != nil {
-		return fmt.Errorf("listing the report directory: %w", err)
+// removeTemporary removes the temporary file of a report that was killed before
+// it renamed it, by the name the report had listed: it holds the text of a note,
+// perhaps of one deleted since.
+func removeTemporary(root *os.Root, name string) error {
+	if name == "" {
+		return nil
 	}
-	for _, e := range entries {
-		if !e.Type().IsRegular() || !isTemporary(e.Name()) {
-			continue
-		}
-		if err := root.Remove(e.Name()); err != nil && !missing(err) {
-			return fmt.Errorf("removing a page of the report that did not finish: %w", err)
-		}
+	if isFile, err := isRealFile(root, name); err != nil {
+		return fmt.Errorf("checking a page of the report that did not finish: %w", err)
+	} else if !isFile {
+		return nil
+	}
+	if err := root.Remove(name); err != nil && !missing(err) {
+		return fmt.Errorf("removing a page of the report that did not finish: %w", err)
 	}
 	return nil
 }
 
-// isTemporary reports whether replaceFile gives such a name to a new file.
+func newTemporary() string { return tmpPrefix + rand.Text() + tmpSuffix }
+
+// isTemporary reports whether newTemporary can return name.
 func isTemporary(name string) bool {
 	random, hasPrefix := strings.CutPrefix(name, tmpPrefix)
 	random, hasSuffix := strings.CutSuffix(random, tmpSuffix)
@@ -431,40 +439,45 @@ func isTemporary(name string) bool {
 		strings.Trim(random, "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567") == ""
 }
 
-// replaceFile writes data to a new file and renames it to name, so a reader
+// replaceFile writes data to a new file tmp and renames it to name, so a reader
 // never sees half a page, and a symbolic link at name is replaced instead of
 // followed. The directory of name must be there.
-func replaceFile(root *os.Root, name string, data []byte) error {
-	return putFile(root, name, data, root.Rename)
+func replaceFile(root *os.Root, tmp, name string, data []byte) error {
+	return putFile(root, tmp, name, data, root.Rename)
 }
 
 // createFile is replaceFile for a file that must not be there yet: it fails
 // rather than replace one.
-func createFile(root *os.Root, name string, data []byte) error {
-	return putFile(root, name, data, func(tmp, name string) error {
+func createFile(root *os.Root, tmp, name string, data []byte) error {
+	return putFile(root, tmp, name, data, func(tmp, name string) error {
 		err := root.Link(tmp, name) // unlike a rename, never replaces a file
 		if err == nil {
 			return root.Remove(tmp)
 		}
-		if !errors.Is(err, fs.ErrExist) {
-			// A file system without hard links: look, then rename.
-			if _, statErr := root.Lstat(name); errors.Is(statErr, fs.ErrNotExist) {
+		// A file system without hard links says so, or on Linux that they are not
+		// permitted: look, then rename.
+		if errors.Is(err, errors.ErrUnsupported) || errors.Is(err, syscall.EPERM) {
+			_, statErr := root.Lstat(name)
+			if errors.Is(statErr, fs.ErrNotExist) {
 				return root.Rename(tmp, name)
 			}
+			err = cmp.Or(statErr, fs.ErrExist)
+		}
+		if !errors.Is(err, fs.ErrExist) {
+			return err
 		}
 		return fmt.Errorf("it exists and no report wrote it; move it away or write the report to another directory: %w", err)
 	})
 }
 
-// putFile writes data to a new temporary file and has publish give it its name.
-func putFile(root *os.Root, name string, data []byte, publish func(tmp, name string) error) (err error) {
+// putFile writes data to a new file tmp and has publish give it its name.
+func putFile(root *os.Root, tmp, name string, data []byte, publish func(tmp, name string) error) (err error) {
 	name = filepath.FromSlash(name)
 	defer func() {
 		if err != nil {
 			err = fmt.Errorf("writing %s: %w", filepath.Join(root.Name(), name), err)
 		}
 	}()
-	tmp := tmpPrefix + rand.Text() + tmpSuffix
 	f, err := root.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
 		return err
