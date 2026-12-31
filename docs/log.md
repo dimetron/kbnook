@@ -1,5 +1,10 @@
 # kbnook Update Log
 
+## 2026-12-30
+* **Update**: [Say when a search is weak and add no alternative labels](/adr/0011-say-when-a-search-is-weak-and-add-no-alternative-labels.md) - Say which run the figures are from. (claude-code/opus-5.6)
+* **Update**: [kbnook architecture](/architecture.md) - Weak results and the retrieval evaluation (ADR 11). (claude-code/opus-5.6)
+* **Creation**: [Say when a search is weak and add no alternative labels](/adr/0011-say-when-a-search-is-weak-and-add-no-alternative-labels.md) (claude-code/opus-5.6)
+
 ## 2026-12-26
 * **Creation**: [agent-memory (xChuCx): git-native markdown project memory with staged, human-reviewed writes](/research/xchucx-agent-memory.md) - Research note on xchucx-agent-memory, compared with kbnook (claude-code/opus-5.5)
 * **Creation**: [X-Ray: Go agent-memory substrate with typed MemoryCell items and a code graph](/research/x-ray.md) - Research note on x-ray, compared with kbnook (claude-code/opus-5.5)

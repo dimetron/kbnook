@@ -92,6 +92,18 @@ func (s *Service) SearchNotebooks(ctx context.Context, nbs []NotebookID, p Searc
 	return paginate(hits, p.Page)
 }
 
+// WeakScore is the score below which the best hit may only share a few words
+// with the query instead of answering it. Queries that no note answers nearly
+// always stay below it, and so do some that are answered: TestEvalWeak
+// measures both (ADR 11).
+const WeakScore = 0.5
+
+// Weak reports whether the first page of a search result may not answer the
+// query: it is empty, or its best hit scores below WeakScore.
+func Weak(firstPage []Hit) bool {
+	return len(firstPage) == 0 || firstPage[0].Score < WeakScore
+}
+
 // MaxSimilar is how many notes Similar returns.
 const MaxSimilar = 3
 

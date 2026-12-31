@@ -1,0 +1,352 @@
+[
+ {
+  "kind": "same",
+  "query": "durable agents",
+  "want": [
+   "topics/durable-agents",
+   "youtube/durable-agents",
+   "predictions/2027/p4-durability-under-the-framework"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "code mode vs MCP",
+  "want": [
+   "topics/code-mode-vs-mcp",
+   "youtube/code-mode-vs-mcp"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "agent skills SKILL.md",
+  "want": [
+   "topics/agent-skills",
+   "youtube/agent-skills",
+   "trends/2025/files-on-disk-harness"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "software factories",
+  "want": [
+   "topics/software-factories",
+   "youtube/software-factories"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "agent IDE",
+  "want": [
+   "topics/agent-ide",
+   "youtube/agent-ide"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "token economics prompt caching",
+  "want": [
+   "topics/token-economics",
+   "youtube/token-economics"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "sandboxing for agents",
+  "want": [
+   "topics/sandboxing-for-agents",
+   "youtube/sandboxing-for-agents",
+   "trends/2026/runtime-substrate-1-0"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "MCP gateways",
+  "want": [
+   "topics/mcp-gateways",
+   "youtube/mcp-gateways"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "model gateways routing",
+  "want": [
+   "topics/model-gateways-routing",
+   "youtube/model-gateways-routing"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "METR",
+  "want": [
+   "topics/metr",
+   "youtube/metr"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "graph engineering",
+  "want": [
+   "topics/graph-engineering",
+   "youtube/graph-engineering"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "agentic commerce",
+  "want": [
+   "topics/agentic-commerce",
+   "youtube/agentic-commerce"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "always-on agents",
+  "want": [
+   "topics/always-on-agents",
+   "youtube/always-on-agents",
+   "trends/2026/unattended-loops"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "agent identity",
+  "want": [
+   "trends/2026/agent-identity",
+   "topics/agent-identity-authorization",
+   "youtube/agent-identity-authorization"
+  ]
+ },
+ {
+  "kind": "same",
+  "query": "context engineering",
+  "want": [
+   "topics/context-engineering",
+   "trends/2025/context-engineering-named",
+   "youtube/context-engineering"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "prompt injection",
+  "retry": "attacks on AI agents",
+  "want": [
+   "topics/agent-security",
+   "youtube/agent-security"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "LLM router",
+  "retry": "pick cheapest model per request",
+  "want": [
+   "topics/model-gateways-routing",
+   "youtube/model-gateways-routing",
+   "trends/2026/model-choice-per-task-cost"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "Temporal vs Restate",
+  "retry": "workflow engine crash recovery for agents",
+  "want": [
+   "topics/durable-agents",
+   "youtube/durable-agents"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "Karpathy LLM wiki",
+  "retry": "agent knowledge base",
+  "want": [
+   "topics/agentic-memory-agent-wiki-okf",
+   "youtube/agentic-memory-agent-wiki-okf"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "enterprise data definitions for agents",
+  "retry": "business metrics layer",
+  "want": [
+   "topics/semantic-context-layers",
+   "topics/ontology-for-agents",
+   "trends/2026/governed-context-layer"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "OAuth for agents",
+  "retry": "agent credentials",
+  "want": [
+   "topics/agent-identity-authorization",
+   "trends/2026/agent-identity",
+   "youtube/agent-identity-authorization"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "microVM isolation",
+  "retry": "run untrusted agent code safely",
+  "want": [
+   "topics/sandboxing-for-agents",
+   "youtube/sandboxing-for-agents"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "git worktrees",
+  "retry": "parallel coding agents",
+  "want": [
+   "topics/agent-workspaces",
+   "youtube/agent-workspaces"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "x402",
+  "retry": "agents paying with stablecoins",
+  "want": [
+   "topics/agentic-commerce",
+   "youtube/agentic-commerce"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "Claude constitution",
+  "retry": "model alignment principles",
+  "want": [
+   "topics/constitutions-alignment-reward-hacking",
+   "youtube/constitutions-alignment-reward-hacking"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "self-improving AI",
+  "retry": "AI improving itself",
+  "want": [
+   "topics/recursive-self-improvement",
+   "predictions/2027/p7-governance-of-self-improvement",
+   "youtube/recursive-self-improvement"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "time horizon measurement",
+  "retry": "task length benchmarks",
+  "want": [
+   "topics/metr",
+   "topics/agentic-tasks-long-horizon"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "evals engineer",
+  "retry": "analysing agent logs",
+  "want": [
+   "topics/traces-as-production-data",
+   "topics/agent-evals-observability",
+   "trends/2026/verification-is-the-bottleneck"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "AGENTS.md",
+  "retry": "agent instruction files",
+  "want": [
+   "trends/2025/files-on-disk-harness",
+   "topics/agent-skills"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "SDD",
+  "retry": "specification driven coding",
+  "want": [
+   "topics/context-as-code-spec-driven",
+   "youtube/context-as-code-spec-driven"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "vibe coding review burden",
+  "retry": "understanding AI-written code",
+  "want": [
+   "topics/anti-slop-comprehension-debt",
+   "trends/2026/verification-is-the-bottleneck"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "Lean proofs for AI code",
+  "retry": "formal verification",
+  "want": [
+   "topics/agent-verification-skills-lean",
+   "youtube/agent-verification-skills-lean"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "multi-agent teams",
+  "retry": "many agents per employee",
+  "want": [
+   "topics/agent-swarms",
+   "youtube/agent-swarms"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "A2A",
+  "retry": "agent-to-agent communication standard",
+  "want": [
+   "trends/2026/mcp-a2a-infrastructure"
+  ]
+ },
+ {
+  "kind": "other",
+  "query": "local LLM",
+  "retry": "run models on my laptop",
+  "want": [
+   "topics/local-ai",
+   "youtube/local-ai"
+  ]
+ },
+ {
+  "kind": "none",
+  "query": "RAG chunking strategies"
+ },
+ {
+  "kind": "none",
+  "query": "LoRA fine-tuning"
+ },
+ {
+  "kind": "none",
+  "query": "pgvector setup"
+ },
+ {
+  "kind": "none",
+  "query": "hallucination detection"
+ },
+ {
+  "kind": "none",
+  "query": "image generation models"
+ },
+ {
+  "kind": "none",
+  "query": "robotics"
+ },
+ {
+  "kind": "none",
+  "query": "copyright lawsuits"
+ },
+ {
+  "kind": "none",
+  "query": "model quantization"
+ },
+ {
+  "kind": "none",
+  "query": "Pinecone pricing"
+ },
+ {
+  "kind": "none",
+  "query": "jailbreak datasets"
+ }
+]

@@ -60,7 +60,8 @@ func (h *handlers) registerNotes(s *mcp.Server) {
 			policySearch + " " +
 			"Matches whole words and \"quoted phrases\" in titles, descriptions, tags, IDs and bodies, ignoring case and common English endings (retry finds retries); an identifier is also found by its parts (index finds writeIndex). " +
 			"Hits are ranked so that rare words and matches in the title count most. A note must contain most of the query's terms; if none does, notes containing any term are returned, and matched_terms shows which. " +
-			"The search is lexical, not semantic: it does not look inside words (kube does not find kubernetes), so try synonyms or the full word if the first query misses. " +
+			"The search is lexical, not semantic: it does not look inside words (kube does not find kubernetes), so use the full word. " +
+			"weak=true means the result may not answer the query: check the hits, and if they do not, search once more in other words (a synonym, the long form of an acronym) before concluding that nothing is recorded. " +
 			"Each hit has a snippet, the byte range of the match in the body, and a link to the note as a resource; call note_read for the full note. " +
 			`Example: {"query": "deploy \"rollback plan\"", "notebooks": ["agent-a", "team-platform"], "limit": 5}`,
 		Annotations: readOnly("Search notes"),
@@ -417,6 +418,7 @@ type noteHit struct {
 
 type noteSearchOutput struct {
 	Hits       []noteHit `json:"hits"`
+	Weak       bool      `json:"weak,omitempty" jsonschema:"true when nothing was found or even the best hit scores below 0.5, so these notes may not answer the query: check them, and if they do not, search once more in other words before treating it as not recorded; judged on the first page only"`
 	NextCursor string    `json:"next_cursor,omitempty" jsonschema:"pass as cursor to get the next page; absent on the last page"`
 }
 
@@ -446,6 +448,7 @@ func (h *handlers) noteSearch(ctx context.Context, _ *mcp.CallToolRequest, in no
 		return fail(err)
 	}
 	out := noteSearchOutput{Hits: make([]noteHit, len(hits)), NextCursor: next}
+	out.Weak = in.Cursor == "" && notebook.Weak(hits)
 	links := make([]*mcp.ResourceLink, len(hits))
 	for i, hit := range hits {
 		out.Hits[i] = noteHit{noteInfo: infoOf(hit.Notebook, hit.Note), Score: hit.Score, MatchedTerms: hit.MatchedTerms, Snippet: hit.Snippet, Start: hit.Start, End: hit.End}

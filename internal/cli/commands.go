@@ -410,8 +410,9 @@ func (a *app) noteSearch(ctx context.Context, args []string) error {
 	}
 	out := struct {
 		Hits       []hitView `json:"hits"`
+		Weak       bool      `json:"weak,omitempty"`
 		NextCursor string    `json:"next_cursor,omitempty"`
-	}{make([]hitView, len(hits)), next}
+	}{make([]hitView, len(hits)), *cursor == "" && notebook.Weak(hits), next}
 	for i, h := range hits {
 		out.Hits[i] = hitView{viewNote(h.Notebook, h.Note), h.Score, h.MatchedTerms, h.Snippet, h.Start, h.End}
 	}
@@ -426,6 +427,9 @@ func (a *app) noteSearch(ctx context.Context, args []string) error {
 			if snippet := strings.Join(strings.Fields(h.Snippet), " "); snippet != "" {
 				fmt.Fprintf(w, "    %s\n", snippet)
 			}
+		}
+		if out.Weak {
+			fmt.Fprintln(a.Stderr, "weak: this may not answer the query; if it does not, search once more in other words")
 		}
 	})
 }
