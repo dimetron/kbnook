@@ -21,7 +21,7 @@ The output is a list of proposed edits. Apply them only when the person has appr
 
    Phrase each question neutrally ("Which tools set `destructiveHint`?", not "Isn't it wrong that ..."). Save the questions with their note IDs and source addresses to a file. Keep your own answers and suspicions out of it. No doubtful facts means no questions: do not fill the quota.
 
-3. **Answer** in a fresh context: a subagent where the client has them, otherwise a new session. Give it the questions file, the notes and step 4, and nothing else. It opens the sources itself, and other files of the same project where an answer needs them, and answers from those alone.
+3. **Answer** in a fresh context: a subagent where the client has them, otherwise a new session. Give it the questions file, the notes, step 4 and the limits below, and nothing else. It opens the sources itself, and other files of the same project where an answer needs them, and answers from those alone.
 
 4. **Propose**, for each question, one of:
    - **add**: the source states a fact the note lacks;
@@ -33,9 +33,12 @@ The output is a list of proposed edits. Apply them only when the person has appr
 
 5. **Verify** each quote against the source yourself, and each old text against the note: it must occur exactly once. Drop what fails.
 
-6. **Report** the proposals as before and after, with quotes, then the questions that led to no change, the notes skipped, and any other note that contradicts a proposal. Wait for approval.
+6. **Report** the proposals as before and after, with quotes, then the questions that led to no change, the notes skipped, and any other note that contradicts a proposal. Where every source of a note was read, propose a new `stale_after` too. Wait for approval.
 
-7. **Apply** what was approved with `note_edit`, one edit per call, with a `summary` naming the source. `note_edit` takes no version, so read the note again just before editing; if it changed, check the edit still holds. When every source of a note was read, move its `stale_after` with `note_write`.
+7. **Apply** what was approved, with a `summary` naming the source. Read the note again just before; if it changed, check the edit still holds.
+   - The body: `note_edit`, one edit per call. It takes no version.
+   - The description: `note_edit` does not reach it. Use `note_write` with the ID, the new description and `if_version`, and leave out the body, which keeps it.
+   - `stale_after`: `note_write` in the same way, only when the new date was approved and no correction to the note was rejected or left open. A note still in doubt must stay in the stale list.
 
 ## Limits
 
