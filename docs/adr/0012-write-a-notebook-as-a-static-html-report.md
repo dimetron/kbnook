@@ -59,7 +59,10 @@ not an MCP tool, so the surface of ten tools does not change
   `.kbnook-report.json` beside them. The next one replaces those pages and
   removes the ones whose note is gone, so a deleted note does not stay
   published. If a page would replace a file that is not on the list, or the list
-  is of another notebook, the command fails before it changes anything. It
+  is of another notebook, the command fails before it changes anything. A file
+  that another program creates after that check is kept too, and the command
+  fails there; only on a file system without hard links can one created at that
+  very moment be replaced. It
   follows no symbolic link below the directory. Two reports to one directory take
   turns on a lock file, `.kbnook-report.lock`, which stays there, empty.
 - **The notes are read once**, in one listing, by `notebook.Service.AllNotes`.

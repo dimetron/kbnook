@@ -1009,3 +1009,44 @@ func TestNotebookReportRemovesTemporaryPagesOfOneThatWasKilled(t *testing.T) {
 		}
 	}
 }
+
+// errHook is a context that calls hook whenever it is asked for its error,
+// which a report does between its steps.
+type errHook struct {
+	context.Context
+	hook func()
+}
+
+func (c errHook) Err() error { c.hook(); return c.Context.Err() }
+
+// A file another program creates after the report checked the directory is kept
+// too: the report fails instead of replacing it.
+func TestNotebookReportKeepsAFileCreatedWhileItRuns(t *testing.T) {
+	sh := newShell(t)
+	sh.run("note", "write", "a", "--body", "A.\n")
+	out := t.TempDir()
+	page := filepath.Join(out, "a.html")
+	ctx := errHook{t.Context(), func() {
+		// The list of pages is there once the check has passed.
+		if _, err := os.Stat(filepath.Join(out, ".kbnook-report.json")); err != nil {
+			return
+		}
+		if err := os.WriteFile(page, []byte("mine"), 0o644); err != nil {
+			t.Error(err)
+		}
+	}}
+	st, err := store.OpenFS(sh.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = cli.Run(ctx, cli.Config{
+		Open:            func(context.Context) (*notebook.Service, error) { return notebook.NewService(st), nil },
+		DefaultNotebook: "mine", Stdout: io.Discard, Stderr: io.Discard,
+	}, []string{"notebook", "report", "mine", "--out", out})
+	if err == nil || !strings.Contains(err.Error(), "no report wrote it") {
+		t.Errorf("error = %v, want one about a file no report wrote", err)
+	}
+	if got := readFile(t, page); got != "mine" {
+		t.Errorf("a.html = %q, want the other program's", got)
+	}
+}

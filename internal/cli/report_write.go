@@ -151,11 +151,16 @@ func (s *reportSite) write(ctx context.Context, root *os.Root) error {
 	if err := errors.Join(dirsErr, writeManifest(root, m)); err != nil {
 		return err
 	}
+	ours := setOf(old.Pages)
 	for _, name := range pages {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if err := replaceFile(root, name, s.Files[name]); err != nil {
+		put := createFile // another program may have made the file since the check
+		if ours[name] {
+			put = replaceFile
+		}
+		if err := put(root, name, s.Files[name]); err != nil {
 			return err
 		}
 	}
@@ -429,7 +434,30 @@ func isTemporary(name string) bool {
 // replaceFile writes data to a new file and renames it to name, so a reader
 // never sees half a page, and a symbolic link at name is replaced instead of
 // followed. The directory of name must be there.
-func replaceFile(root *os.Root, name string, data []byte) (err error) {
+func replaceFile(root *os.Root, name string, data []byte) error {
+	return putFile(root, name, data, root.Rename)
+}
+
+// createFile is replaceFile for a file that must not be there yet: it fails
+// rather than replace one.
+func createFile(root *os.Root, name string, data []byte) error {
+	return putFile(root, name, data, func(tmp, name string) error {
+		err := root.Link(tmp, name) // unlike a rename, never replaces a file
+		if err == nil {
+			return root.Remove(tmp)
+		}
+		if !errors.Is(err, fs.ErrExist) {
+			// A file system without hard links: look, then rename.
+			if _, statErr := root.Lstat(name); errors.Is(statErr, fs.ErrNotExist) {
+				return root.Rename(tmp, name)
+			}
+		}
+		return fmt.Errorf("it exists and no report wrote it; move it away or write the report to another directory: %w", err)
+	})
+}
+
+// putFile writes data to a new temporary file and has publish give it its name.
+func putFile(root *os.Root, name string, data []byte, publish func(tmp, name string) error) (err error) {
 	name = filepath.FromSlash(name)
 	defer func() {
 		if err != nil {
@@ -443,7 +471,7 @@ func replaceFile(root *os.Root, name string, data []byte) (err error) {
 	}
 	_, err = f.Write(data)
 	if err = errors.Join(err, f.Close()); err == nil {
-		err = root.Rename(tmp, name)
+		err = publish(tmp, name)
 	}
 	if err != nil {
 		return errors.Join(err, root.Remove(tmp))
