@@ -30,6 +30,13 @@ const manifestName = ".kbnook-report.json"
 // empty and stays there: removing it would let two reports lock two files.
 const lockName = ".kbnook-report.lock"
 
+// A page is written under a temporary name, with rand.Text between these two,
+// and then renamed.
+const (
+	tmpPrefix = ".kbnook-report-"
+	tmpSuffix = ".tmp"
+)
+
 // manifest is the content of the manifest file.
 type manifest struct {
 	Notebook string   `json:"notebook"`
@@ -99,6 +106,9 @@ func (s *reportSite) write(ctx context.Context, root *os.Root) error {
 
 	// The last moment to stop with nothing changed.
 	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := removeTemporary(root); err != nil {
 		return err
 	}
 	// Until the end the manifest lists the pages that stay and, as pending, those
@@ -389,6 +399,33 @@ func missing(err error) bool {
 	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR)
 }
 
+// removeTemporary removes the temporary files of a report that was killed
+// before it renamed them: they hold the text of notes, perhaps of deleted ones.
+// The caller holds the lock, so no report is still writing one.
+func removeTemporary(root *os.Root) error {
+	entries, err := fs.ReadDir(root.FS(), ".")
+	if err != nil {
+		return fmt.Errorf("listing the report directory: %w", err)
+	}
+	for _, e := range entries {
+		if !e.Type().IsRegular() || !isTemporary(e.Name()) {
+			continue
+		}
+		if err := root.Remove(e.Name()); err != nil && !missing(err) {
+			return fmt.Errorf("removing a page of the report that did not finish: %w", err)
+		}
+	}
+	return nil
+}
+
+// isTemporary reports whether replaceFile gives such a name to a new file.
+func isTemporary(name string) bool {
+	random, hasPrefix := strings.CutPrefix(name, tmpPrefix)
+	random, hasSuffix := strings.CutSuffix(random, tmpSuffix)
+	return hasPrefix && hasSuffix && len(random) == len(rand.Text()) &&
+		strings.Trim(random, "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567") == ""
+}
+
 // replaceFile writes data to a new file and renames it to name, so a reader
 // never sees half a page, and a symbolic link at name is replaced instead of
 // followed. The directory of name must be there.
@@ -399,7 +436,7 @@ func replaceFile(root *os.Root, name string, data []byte) (err error) {
 			err = fmt.Errorf("writing %s: %w", filepath.Join(root.Name(), name), err)
 		}
 	}()
-	tmp := ".kbnook-report-" + rand.Text() + ".tmp"
+	tmp := tmpPrefix + rand.Text() + tmpSuffix
 	f, err := root.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
 		return err

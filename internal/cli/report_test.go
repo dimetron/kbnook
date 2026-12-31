@@ -981,3 +981,31 @@ func TestNotebookReportDoesNotWriteThroughLinks(t *testing.T) {
 		t.Errorf("the page was not written again: %q", got)
 	}
 }
+
+// A report killed between writing a page and renaming it leaves the page under
+// a temporary name. The next one removes it: it may be of a note deleted since.
+func TestNotebookReportRemovesTemporaryPagesOfOneThatWasKilled(t *testing.T) {
+	sh := newShell(t)
+	sh.run("note", "write", "a", "--body", "A.\n")
+	out := filepath.Join(t.TempDir(), "site")
+	sh.run("notebook", "report", "mine", "--out", out)
+	left := filepath.Join(out, ".kbnook-report-ABCDEFGHIJKLMNOPQRSTUVWXYZ.tmp")
+	others := []string{
+		filepath.Join(out, ".kbnook-report-notes.tmp"),
+		filepath.Join(out, "ABCDEFGHIJKLMNOPQRSTUVWXYZ.tmp"),
+	}
+	for _, name := range append([]string{left}, others...) {
+		if err := os.WriteFile(name, []byte("text"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sh.run("notebook", "report", "mine", "--out", out)
+	if _, err := os.Lstat(left); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the temporary page is still there (%v)", err)
+	}
+	for _, name := range others {
+		if _, err := os.Lstat(name); err != nil {
+			t.Errorf("a file no report wrote is gone: %v", err)
+		}
+	}
+}
