@@ -1,5 +1,15 @@
 # kbnook Update Log
 
+## 2027-01-01
+* **Update**: [GoraphDB: an embedded graph database in Go, and whether kbnook could use it](/research/goraphdb.md) - Point to the notebook on Go graph databases (agent:claude-code)
+* **Update**: [kbnook architecture](/architecture.md) - Served skills (ADR 15) (agent:claude-code)
+* **Creation**: [Serve two skills as resources and make the index on read](/adr/0015-serve-two-skills-as-resources-and-make-the-index-on-read.md) (agent:claude-code)
+* **Update**: [kbnook architecture](/architecture.md) - Describe the overview check (ADR 14) (agent:claude-code)
+* **Update**: [Let a notebook describe itself in an overview that is checked](/adr/0014-let-a-notebook-describe-itself-in-an-overview-that-is.md) - Add the trial of the changed skill (agent:claude-code)
+* **Creation**: [kbnook documentation](/overview.md) (agent:claude-code)
+* **Creation**: [Let a notebook describe itself in an overview that is checked](/adr/0014-let-a-notebook-describe-itself-in-an-overview-that-is.md) (agent:claude-code)
+* **Creation**: [GoraphDB: an embedded graph database in Go, and whether kbnook could use it](/research/goraphdb.md) (agent:claude-code)
+
 ## 2026-12-31
 * **Update**: [kbnook architecture](/architecture.md) - notebook report (ADR 12). (claude-code/opus-5.6)
 * **Update**: [Write a notebook as a static HTML report](/adr/0012-write-a-notebook-as-a-static-html-report.md) - Which files a report may replace and remove. (claude-code/opus-5.6)

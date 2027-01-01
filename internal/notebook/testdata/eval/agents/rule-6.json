@@ -1,0 +1,50 @@
+[
+ {
+  "id": "m1",
+  "kind": "lookup",
+  "question": "When an agent asks the built-in MCP server for a lot of results, at what size does the server cut the output off so it fits into a conversation?",
+  "answer": "Long results are cut at 200 rows or 64 KB (section 'Limits of agent memory' under AI Agents (MCP)). Both numbers must be present."
+ },
+ {
+  "id": "m2",
+  "kind": "lookup",
+  "question": "If I store embeddings on nodes, how many dimensions can a vector have at most, and what do I do when I switch to a different embedding model?",
+  "answer": "At most 4096 dimensions, and all vectors of one property must have the same number of dimensions; when changing the embedding model, use a new property name (Limits of vector search)."
+ },
+ {
+  "id": "m3",
+  "kind": "lookup",
+  "question": "When the server is busy with too many reads, how long does a read wait for its turn by default before it gets refused?",
+  "answer": "10 seconds by default (`-max-read-wait`, default 10s); after that the read is refused with HTTP status 503 and a Retry-After header. A refused query has not run, so it is safe to resend."
+ },
+ {
+  "id": "m4",
+  "kind": "collect",
+  "question": "Which tools does the built-in MCP server offer to an agent?",
+  "answer": "Six tools: recall, remember, forget, get_schema, query (read-only Cypher) and write (Cypher that changes data). All six must be present."
+ },
+ {
+  "id": "m5",
+  "kind": "collect",
+  "question": "What kinds of text matching does GoraphDB's word search not support?",
+  "answer": "Four things: word forms (\"run\" does not find \"running\"), phrases, typing errors, and languages written without spaces such as Chinese (How it ranks, 'Not supported')."
+ },
+ {
+  "id": "m6",
+  "kind": "relation",
+  "question": "If I give an agent a token with only the read role, which of the MCP memory tools can it still use, and could it still change data by sending Cypher through the query tool or over HTTP?",
+  "answer": "With a read token the agent only sees the read tools: recall, get_schema and query (MCP tools table, Role column); remember, forget and write need the write role. It cannot change data through any Cypher endpoint either, because the query engine itself refuses writes from a read token (Security, Tokens)."
+ },
+ {
+  "id": "m7",
+  "kind": "about",
+  "question": "Can I use memory scopes to keep one team member's memories hidden from another who shares the same database?",
+  "answer": "No. Scopes (one per user or project) only keep memories apart; they are not access control, and every token can name any scope. To separate people who must not see each other's data, use separate databases."
+ },
+ {
+  "id": "m8",
+  "kind": "absent",
+  "question": "What is the maximum number of nodes a GoraphDB Raft cluster can have?",
+  "answer": "The manual gives no answer: it shows three-node examples and how to add or remove nodes, but states no maximum cluster size. A correct response says it is not stated, rather than giving a number."
+ }
+]

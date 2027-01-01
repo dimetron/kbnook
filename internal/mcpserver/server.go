@@ -50,6 +50,7 @@ func New(svc *notebook.Service, cfg Config) *mcp.Server {
 	h.registerNotes(s)
 	h.registerADRs(s)
 	h.registerResources(s)
+	registerSkills(s)
 	return s
 }
 
@@ -80,7 +81,8 @@ How to use it:
 - Architecture decisions: adr_create records one as a numbered ADR; adr_update moves it from proposed to accepted or rejected. To reverse a decision, create a new ADR that supersedes it.
 - Link related notes with markdown links to "/<id>.md": note_read returns each note's links and backlinks, so links are how you later get from one fact to the ones around it.
 - Notes are also resources at kbnook://<notebook>/<id>; search hits and writes link to them.
-- Other notebooks are for shared knowledge: notebook_list shows them.`
+- Other notebooks are for shared knowledge: notebook_list shows them.
+- More guidance, as resources: skill://kbnook/SKILL.md on using notebooks, skill://ontology-pipeline/SKILL.md before building one for a whole domain.`
 
 type handlers struct {
 	svc *notebook.Service

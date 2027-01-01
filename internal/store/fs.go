@@ -27,7 +27,7 @@ import (
 //
 // Conditional writes are atomic between the processes that share the root,
 // a server and the commands run beside it: they take a lock file for the
-// check and the write. A hand edit takes no lock, so an editor saving a file
+// check and the write, and to delete. A hand edit takes no lock, so an editor saving a file
 // at the same instant as a write can still win or lose silently.
 type FS struct {
 	root string
@@ -196,6 +196,13 @@ func (s *FS) Delete(_ context.Context, key string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	// Another process may be between the check and the write of a Put, which
+	// would bring the object back.
+	unlock, err := s.lock()
+	if err != nil {
+		return fmt.Errorf("delete %q: %w", key, err)
+	}
+	defer unlock()
 	if err := os.Remove(s.path(key)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("delete %q: %w", key, err)
 	}

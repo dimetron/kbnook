@@ -3,6 +3,7 @@ package notebook_test
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -350,4 +351,67 @@ func titleOf(id string) string {
 		return id[i+1:]
 	}
 	return id
+}
+
+// TestCheckOverview holds an overview to what its type promises, and holds
+// that one of another type promises nothing.
+func TestCheckOverview(t *testing.T) {
+	typed := func(typ string) func(*notebook.WriteParams) {
+		return func(p *notebook.WriteParams) { p.Type = &typ }
+	}
+	const complete = "Kinds: `Concept`, `Person`, in `terms/` and `people/`. Start at [refund](/terms/refund.md).\n"
+	for _, tc := range []struct {
+		name     string
+		typ      string
+		overview string
+		more     func(t *testing.T, svc *notebook.Service)
+		want     []string // a phrase of each reason, in order
+	}{
+		{name: "complete", typ: notebook.OverviewType, overview: complete},
+		{
+			name: "a type and a directory it leaves out", typ: notebook.OverviewType,
+			overview: "A `Concept` is in `terms/`, such as [refund](/terms/refund.md). Person and people/ are not in backquotes.\n",
+			want:     []string{"type `Person`", "directory `people/`"},
+		},
+		{
+			name: "notes that only link to each other", typ: notebook.OverviewType, overview: complete,
+			more: func(t *testing.T, svc *notebook.Service) {
+				write(t, svc, "terms/x", "See [y](/terms/y.md).\n", typed("Concept"))
+				write(t, svc, "terms/y", "See [x](/terms/x.md).\n", typed("Concept"))
+			},
+			want: []string{"cannot be reached", "cannot be reached"},
+		},
+		{
+			// A reader cannot follow backlinks through a note that is not there.
+			name: "a missing note connects nothing", typ: notebook.OverviewType,
+			overview: complete + "See [gone](/terms/gone.md).\n",
+			more: func(t *testing.T, svc *notebook.Service) {
+				write(t, svc, "terms/x", "See [gone](/terms/gone.md).\n", typed("Concept"))
+			},
+			want: []string{"cannot be reached"},
+		},
+		{name: "another type promises nothing", typ: "Note", overview: "Hello.\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, _ := newService(t)
+			write(t, svc, "overview", tc.overview, typed(tc.typ))
+			write(t, svc, "terms/refund", "Money back.\n", typed("Concept"))
+			// Reached through a backlink only: nothing links to ada.
+			write(t, svc, "people/ada", "Ada approves every [refund](/terms/refund.md).\n", typed("Person"))
+			if tc.more != nil {
+				tc.more(t, svc)
+			}
+			problems := slices.DeleteFunc(check(t, svc), func(p notebook.Problem) bool {
+				return p.Kind == notebook.ProblemLink // broken links have their own test
+			})
+			if len(problems) != len(tc.want) {
+				t.Fatalf("got %v, want %d problems", problems, len(tc.want))
+			}
+			for i, p := range problems {
+				if p.Kind != notebook.ProblemOverview || !strings.Contains(p.Reason, tc.want[i]) {
+					t.Errorf("problem %d = %v, want an overview problem that mentions %q", i, p, tc.want[i])
+				}
+			}
+		})
+	}
 }

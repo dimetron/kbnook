@@ -1,0 +1,2 @@
+# kbnook writes LF, and notebook check compares bytes.
+/docs/** text eol=lf

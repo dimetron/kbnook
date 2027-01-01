@@ -14,7 +14,7 @@ A notebook is a bundle of markdown files. An agent reads it through `note_read`,
 `note_list` and `note_search`, and a person can read the files; but a reader
 who wants the notebook as a whole, with the markdown rendered, its tables drawn
 and its links clickable, has to run a server, use an MCP client, or open the
-files one at a time. The examples under `examples/` show the gap: a hundred
+files one at a time. The example notebooks show the gap: a hundred
 notes about one subject, readable only as raw markdown or through a tool.
 
 The obvious alternative to a generator is serving the notebook over HTTP and

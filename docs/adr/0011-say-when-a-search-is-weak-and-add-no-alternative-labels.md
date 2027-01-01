@@ -10,7 +10,7 @@ adr_status: proposed
 
 # Context
 
-Jessica Talisman's *Ontology Pipeline* (2026) describes how librarians build knowledge systems in stages: a controlled vocabulary, metadata, a taxonomy, a thesaurus, an ontology, a knowledge graph. Our reading notes are the notebook in `examples/ontology-pipeline`. We asked which of its ideas would make kbnook better for the agents that use it.
+Jessica Talisman's *Ontology Pipeline* (2026) describes how librarians build knowledge systems in stages: a controlled vocabulary, metadata, a taxonomy, a thesaurus, an ontology, a knowledge graph. Our reading notes are the notebook `ontology-pipeline` in the private repository `kbnook-examples`. We asked which of its ideas would make kbnook better for the agents that use it.
 
 Much of it is here already: a title is a preferred label, `description` a definition, `status` and `stale_after` a lifecycle, `generated` and revisions a provenance record, and links the "see also" relation. Three ideas were not:
 
@@ -61,4 +61,4 @@ We tell the caller when a search result is weak, keep the evaluation as a test t
 - ADR 10 asked for a retrieval evaluation on real notebooks before reconsidering vectors. This is a first one: lexical search with a second try on weak results answers 244 of 250 queries, which gives no reason to add them.
 - The evidence has limits. The queries were written by language models of one family that had read the notes, so people and agents who have not will miss more often. Notebooks have at most 150 notes. Nobody checked the expected answers a second time.
 - Look at alternative labels again if a real notebook shows searches that stay weak after rephrasing although the note exists. Names taken from failed searches are the version to try first.
-- The evaluation reads the notebooks in `docs/` and `examples/`, and skips those that are not checked out. Rewriting them can move its numbers: the figures above are from the confirming run, and two pages of `examples/ontology-pipeline` rewritten and one extended after it changed one answered query to a miss.
+- The evaluation reads the notebooks in `docs/` and in `kbnook-examples`, and skips those that are not checked out. Rewriting them can move its numbers: the figures above are from the confirming run, and two pages of `ontology-pipeline` rewritten and one extended after it changed one answered query to a miss.

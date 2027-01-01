@@ -6,12 +6,14 @@ ADR 13.
 
 | Notebook | Notes | Queries | Sentences | In git with the evaluation |
 |---|---|---|---|---|
-| `docs` | 31 | 45 | 40 | yes |
-| `ai-engineering` | 150 | 45 | 40 | when `examples/ai-engineering` is |
-| `thoughtworks-radar` | 35 | 120, in two sets | 40 | when `examples/thoughtworks-radar` is |
-| `ontology-pipeline` | 16 | 60 | 40 | when `examples/ontology-pipeline` is |
+| `docs` | 37 | 45 | 40 | yes |
+| `ai-engineering` | 150 | 45 | 40 | no: in `kbnook-examples` |
+| `thoughtworks-radar` | 35 | 120, in two sets | 40 | no: in `kbnook-examples` |
+| `ontology-pipeline` | 16 | 60 | 40 | no: in `kbnook-examples` |
 | `okf-agent-memory` | 32 | 60 | 40 | no: a checkout under `tmp/` |
 
+`kbnook-examples` is a private repository, because its notes derive from the work
+of others: `git clone git@github.com:dimetron/kbnook-examples.git tmp/kbnook-examples`.
 A notebook that is not there is skipped.
 
 ## The data
@@ -43,5 +45,6 @@ rules were written down before each confirming run: see
 - They had read the notes they wrote queries for. A searcher who has not
   would miss more often.
 - It measures whether search returns the right note, not whether an agent
-  then uses it well.
+  then uses it well. That was tried separately, for three changes: see
+  [`agents/`](agents/README.md) and rules 4 to 6 in the protocol.
 - `want` was not checked by a second judge.

@@ -1,0 +1,244 @@
+{
+ "courses": [
+  {
+   "id": "c1",
+   "kind": "lookup",
+   "question": "When did the Rust book for JavaScript developers last get published?",
+   "answer": "2026-12-12 (last published date of 'Rust for JavaScript Developers' by Dwayne Charrington).",
+   "notes": [
+    "books/rustforjavascriptdevelopers"
+   ]
+  },
+  {
+   "id": "c2",
+   "kind": "collect",
+   "question": "Which Japanese-language books do you have on Agile?",
+   "answer": "Exactly four: The BDD Books - Formulation (Japanese Edition); The BDD Books - Discovery (Japanese Edition); アジャイルコーチの道具箱 – 見える化実例集; Agile Testing Condensed Japanese Edition.",
+   "notes": [
+    "books/bddbooks-formulation-jp",
+    "books/bddbooks-discovery-jp",
+    "books/agiletoolbox-visualizationexamples-japanese",
+    "books/agiletesting-condensed-japanese-edition"
+   ]
+  },
+  {
+   "id": "c3",
+   "kind": "about",
+   "question": "What is this collection of books and courses, and where does it come from? Does it cover everything that's out there?",
+   "answer": "Books and courses from Leanpub (675 books and 459 courses by 723 authors, as of 2027-01-01), sorted into 46 categories. It is not the whole store (Leanpub had 21,363 books): only bestsellers of the store and of its main categories, so a missing book does not mean Leanpub lacks it.",
+   "notes": [
+    "overview",
+    "questions"
+   ]
+  },
+  {
+   "id": "c4",
+   "kind": "lookup",
+   "question": "How much does the 'From Ruby to Rust' course cost?",
+   "answer": "From $149.",
+   "notes": [
+    "courses/rb2rust-course"
+   ]
+  },
+  {
+   "id": "c5",
+   "kind": "relation",
+   "question": "Help Work to Flow has two authors. Is there a course by those same authors in the collection, and what is it called?",
+   "answer": "Yes: 'Kanban - The Course' (by Samantha Laing and Karen Greaves, who wrote Help Work to Flow).",
+   "notes": [
+    "books/helpworktoflow",
+    "authors/samlaing",
+    "authors/karengreaves",
+    "courses/kanban-thecourse"
+   ]
+  },
+  {
+   "id": "c6",
+   "kind": "absent",
+   "question": "How many copies has 'Help Work to Flow' sold so far?",
+   "answer": "Not recorded: notes have price, completion, language, contents and categories, but no sales figures or copy counts (only sales order in category lists). A correct answer says this is not in the notebook and gives no number.",
+   "notes": [
+    "books/helpworktoflow"
+   ]
+  },
+  {
+   "id": "c7",
+   "kind": "collect",
+   "question": "Which courses do you have that are filed under both Rust and Go?",
+   "answer": "Exactly three courses in the 'Rust and Go' category: Distributed Systems in Go: The Course; From Ruby to Rust: The Course; From Ruby to Golang: The Course.",
+   "notes": [
+    "courses/distributed-systems-in-go-course",
+    "courses/rb2rust-course",
+    "courses/rb2go-course",
+    "categories/rust-and-go"
+   ]
+  },
+  {
+   "id": "c8",
+   "kind": "lookup",
+   "question": "Who is the author of the book about building your own database in Go from scratch?",
+   "answer": "build-your-own.org (the book 'Build Your Own Database in Go From Scratch').",
+   "notes": [
+    "books/build_your_own_database_from_scratch",
+    "authors/buildyourown"
+   ]
+  }
+ ],
+ "ai": [
+  {
+   "id": "a1",
+   "kind": "lookup",
+   "question": "What figure did the Temporal prediction give for monthly Actions that would count as a doubling?",
+   "answer": "More than 1.9 trillion Actions per month (at least 2x the 12/2026 volume; a vendor figure), in prediction P4 on durability under the framework.",
+   "notes": [
+    "predictions/2027/p4-durability-under-the-framework"
+   ]
+  },
+  {
+   "id": "a2",
+   "kind": "collect",
+   "question": "Which X-sweep topics had 58 or more posts collected?",
+   "answer": "Exactly four: Agentic memory/agent wiki/OKF (60), Sandboxing for agents (58), Context-as-code and spec-driven development (62), AI misinformation / signal hygiene (61).",
+   "notes": [
+    "topics/readme",
+    "topics/agentic-memory-agent-wiki-okf",
+    "topics/sandboxing-for-agents",
+    "topics/context-as-code-spec-driven",
+    "topics/ai-misinformation-signal-hygiene"
+   ]
+  },
+  {
+   "id": "a3",
+   "kind": "about",
+   "question": "What is this notebook based on, and what evidence sits behind the trends it describes?",
+   "answer": "An example notebook built from the AI Engineering course's trend research (December 2026): X sweeps of topics, YouTube and GitHub evidence, a trends ontology, 2026 trends and 2027 predictions. Raw captures (per-account X posts, GitHub CSVs) are left out.",
+   "notes": [
+    "overview"
+   ]
+  },
+  {
+   "id": "a4",
+   "kind": "lookup",
+   "question": "When did the stateless MCP core become stable, according to the trends?",
+   "answer": "2026-07-28 (it shipped stable on its announced date).",
+   "notes": [
+    "trends/2026/mcp-a2a-infrastructure"
+   ]
+  },
+  {
+   "id": "a5",
+   "kind": "absent",
+   "question": "What salary does an AI Evals Engineer typically get?",
+   "answer": "Not recorded: the notebook mentions the job title 'AI Evals Engineer' but no salary or pay figures. A correct answer says it is not in the notebook.",
+   "notes": [
+    "topics/traces-as-production-data"
+   ]
+  },
+  {
+   "id": "a6",
+   "kind": "relation",
+   "question": "Take the 2027 prediction about Kubernetes-native agent stacks. It links to a topic on sandboxing; what wake-up time does that topic quote for idle agents?",
+   "answer": "Under 500 ms (Shubham Saboo's 'Kubernetes moment for AI agents' post about Agent Substrate: idle agents sleep and wake in <500 ms).",
+   "notes": [
+    "predictions/2027/p3-k8s-stack-first-api-test",
+    "topics/sandboxing-for-agents"
+   ]
+  },
+  {
+   "id": "a7",
+   "kind": "collect",
+   "question": "Which topics are at the 'curriculum' stage in the X sweep?",
+   "answer": "Exactly three: Harness and loop engineering (stage 'curriculum'), Context engineering ('curriculum (settled term)'), Workflow agents ('curriculum + platform GA').",
+   "notes": [
+    "topics/harness-loop-engineering",
+    "topics/context-engineering",
+    "topics/workflow-agents",
+    "topics/readme"
+   ]
+  },
+  {
+   "id": "a8",
+   "kind": "lookup",
+   "question": "Who first proposed the name 'context engineering' in 2025, and who amplified it?",
+   "answer": "Tobi Lütke proposed it (June 2025) and Karpathy amplified it.",
+   "notes": [
+    "trends/2025/context-engineering-named"
+   ]
+  }
+ ],
+ "llms": [
+  {
+   "id": "l1",
+   "kind": "lookup",
+   "question": "How many major open-weight models does the author count for 2026?",
+   "answer": "98 major releases (63 of them in the second half; December busiest). The architecture shares use a different base of 110 models.",
+   "notes": [
+    "open-weights/releases-2026"
+   ]
+  },
+  {
+   "id": "l2",
+   "kind": "collect",
+   "question": "Which of the author's five predictions for 2026 were only partly right?",
+   "answer": "Exactly three: a cheap text diffusion model for consumers; less classic RAG; most gains from tooling and inference-time scaling. (Right: tool use with local models; RL with verifiable rewards beyond maths and code.)",
+   "notes": [
+    "outlook/predictions-2026-review"
+   ]
+  },
+  {
+   "id": "l3",
+   "kind": "lookup",
+   "question": "How long did DeepSeek V4.1 Flash trail proprietary models when it was released?",
+   "answer": "143 days (matched by Claude Opus 5, released 24 Jul); 152 days as of 2026-12-23.",
+   "notes": [
+    "open-weights/gap"
+   ]
+  },
+  {
+   "id": "l4",
+   "kind": "about",
+   "question": "Where do these notes come from, and what did the writer check or skip?",
+   "answer": "From Sebastian Raschka's article 'The State of LLMs 2026' (Ahead of AI, published 2026-12-31), summarised in other words. Counts come from his LLM Architecture Gallery, scores/prices mostly from Artificial Analysis and Epoch AI. Arithmetic was rechecked; claims about other companies, laws and proofs were not traced; only text was read, not the 48 figures/charts. The author sells LLM books (interest to know).",
+   "notes": [
+    "source/article"
+   ]
+  },
+  {
+   "id": "l5",
+   "kind": "collect",
+   "question": "Which mathematical results does the notebook credit to LLMs in 2026?",
+   "answer": "Exactly three: an OpenAI model disproved Erdős's unit distance conjecture (May); OpenAI's proof of the forced version of the Navier-Stokes problem (September); Levent Alpöge's proof of the Riemann hypothesis, formalised in Lean with Claude (November).",
+   "notes": [
+    "outlook/math-research"
+   ]
+  },
+  {
+   "id": "l6",
+   "kind": "relation",
+   "question": "The open-weight gap note says the gap stays only if labs can still publish weights, and points to a note on restrictions. Which US bill from 10 December is described there, and what is it for?",
+   "answer": "The Open-Source AI Leadership Act, introduced in the Senate on 10 December, to encourage American open models. (Distinct from the TRACE Act, 9 December, House, verified phone number to download certain foreign models.)",
+   "notes": [
+    "open-weights/gap",
+    "open-weights/restrictions"
+   ]
+  },
+  {
+   "id": "l7",
+   "kind": "absent",
+   "question": "Where does Google's Gemini sit on the Artificial Analysis Progress Index?",
+   "answer": "Not recorded: Gemini is not mentioned anywhere in the notebook. A correct answer says it is not there and gives no rank.",
+   "notes": [
+    "open-weights/gap"
+   ]
+  },
+  {
+   "id": "l8",
+   "kind": "lookup",
+   "question": "What share of the 110 models in the author's architecture count use grouped-query attention?",
+   "answer": "72 of 110 models (65%).",
+   "notes": [
+    "architecture/trends"
+   ]
+  }
+ ]
+}

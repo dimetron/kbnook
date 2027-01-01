@@ -63,8 +63,6 @@ Any client, over stdio:
 }
 ```
 
-kagent, in a cluster: [`examples/kagent`](examples/kagent/README.md) has the server's manifests, a `RemoteMCPServer` and an Agent that uses a notebook as its memory.
-
 Two agents that should share memory use the same notebook name. Shared knowledge beside private memory goes in a separate notebook made with `notebook_create` and named in the `notebook` argument.
 
 ## Tools
@@ -95,7 +93,7 @@ kbnook note history ops/retry                                   # earlier versio
 kbnook note read ops/retry --version 5f6e3231665136c8           # what it said then
 kbnook note search retry policy
 kbnook note search retry policy --notebooks default,team       # several notebooks at once
-kbnook notebook check --fix                                     # report problems, regenerate the index
+kbnook notebook check --fix                                     # report problems, also in the overview; regenerate the index
 kbnook notebook eval questions.json                             # which questions miss their note
 kbnook notebook report default --out site/                      # the notebook as a static HTML site
 kbnook note list --prefix adr/

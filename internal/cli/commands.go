@@ -72,7 +72,7 @@ func (a *app) notebookCreate(ctx context.Context, args []string) error {
 }
 
 func (a *app) notebookCheck(ctx context.Context, args []string) error {
-	f := a.flags("notebook check", "", "Report what is wrong with a notebook: frontmatter that does not parse,\nlinks to notes that do not exist, ADR numbers that repeat or skip,\nsupersession recorded one way only, notes past their stale_after, and an\nindex that does not match the notes. Exits nonzero when anything is found,\nso it can gate CI.\nWith --fix, regenerates the index first.", true)
+	f := a.flags("notebook check", "", "Report what is wrong with a notebook: frontmatter that does not parse,\nlinks to notes that do not exist, ADR numbers that repeat or skip,\nsupersession recorded one way only, notes past their stale_after, an\nindex that does not match the notes, and, when the note \"overview\" has the\ntype Overview, kinds of note and directories it does not name and notes that\ncannot be reached from it. Exits nonzero when anything is found,\nso it can gate CI.\nWith --fix, regenerates the index first.", true)
 	fix := f.Bool("fix", false, "regenerate index.md from the notes before checking")
 	if _, err := f.parse(args, 0, 0); err != nil {
 		return err

@@ -5,6 +5,7 @@ okf_version: "0.2"
 # kbnook
 
 * [kbnook architecture](architecture.md) - How kbnook is put together: packages, data layout, request flow and limits.
+* [kbnook documentation](overview.md) - What kbnook's own documentation holds: the architecture, the decisions behind it, and the projects it was compared with
 
 # adr
 
@@ -21,6 +22,8 @@ okf_version: "0.2"
 * [Say when a search is weak and add no alternative labels](adr/0011-say-when-a-search-is-weak-and-add-no-alternative-labels.md) - We tell the caller when a search result is weak, keep the evaluation as a test that search changes must pass, and add no alternative labels, typed relations or ontology.
 * [Write a notebook as a static HTML report](adr/0012-write-a-notebook-as-a-static-html-report.md) - `kbnook notebook report <id> --out <dir>` writes the notebook as a static site, as a command and not an MCP tool.
 * [Answer whole-sentence questions and add notebook eval](adr/0013-answer-whole-sentence-questions-and-add-notebook-eval.md) - Search keeps a note that holds few of the query's terms if they are the telling ones, ignores function words, and a command asks a notebook its questions.
+* [Let a notebook describe itself in an overview that is checked](adr/0014-let-a-notebook-describe-itself-in-an-overview-that-is.md) - A notebook describes its own design in the note `overview` with the type `Overview`, and `notebook check` holds it to that.
+* [Serve two skills as resources and make the index on read](adr/0015-serve-two-skills-as-resources-and-make-the-index-on-read.md) - The server carries the skills `kbnook` and `ontology-pipeline` and makes the index from the notes each time it is read.
 
 # research
 
@@ -34,6 +37,7 @@ okf_version: "0.2"
 * [cognee and cognee-mcp: knowledge graph plus vector memory with remember/recall/improve/forget](research/cognee.md) - A Python platform that cognifies documents and agent sessions into a graph-plus-vector memory with an LLM, then distils session lessons into it, whereas kbnook keeps agent-written notes with no LLM, graph records or database.
 * [Engram: Go single-binary persistent memory for coding agents on SQLite + FTS5](research/engram.md) - Engram stores agent-saved structured "observations" in one SQLite file with FTS5 search, session tracking, lifecycle review dates and agent-judged conflict relations, where kbnook stores mutable markdown notes as blobs with no database.
 * [git-mem: git-backed key/value memory MCP server with a cache and Go "code mode"](research/git-mem.md) - git-mem stores each memory as one JSON file in a git repository (every write a commit) with substring search, git-remote sync with conflict return, and a sandboxed Go interpreter tool, where kbnook stores markdown notes in a versioned blob store with ranked search and no git.
+* [GoraphDB: an embedded graph database in Go, and whether kbnook could use it](research/goraphdb.md) - Could kbnook store or query its notes in GoraphDB? Probe results and fit: an embeddable Cypher graph database on bbolt with an MCP memory server; not adopted, because it needs a local file with one process and our links seldom need multi-hop queries.
 * [Graphiti (and Zep): temporal knowledge graph built from episodes by an LLM](research/graphiti.md) - A Python framework that has an LLM turn ingested episodes into entities and time-bounded fact edges in a graph database, whereas kbnook stores untyped markdown notes with no graph records, LLM or database.
 * [Hindsight: retain/recall/reflect agent memory with banks on PostgreSQL](research/hindsight.md) - A server that uses an LLM to extract facts, consolidate them into evidence-backed observations and write standing "mental models" or markdown "pages", unlike kbnook's agent-written notes with no LLM or database in the server.
 * [LangMem: LangGraph memory tools, background memory manager and prompt optimizer](research/langmem.md) - A Python library of memory primitives for LangGraph where the agent calls manage/search tools or a background LLM manager extracts and consolidates semantic, episodic and procedural memories into a key-value store; kbnook has no LLM or embeddings in the server.
