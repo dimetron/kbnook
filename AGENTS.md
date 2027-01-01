@@ -11,6 +11,7 @@ Use these words in code, tool names and docs; one word per concept.
 - **Notebook**: a named collection of notes about one subject or belonging to one agent, stored as one OKF v0.2 bundle. The unit of isolation: every tool works on one notebook, the session's own unless the call names another.
 - **Note**: markdown written by an agent or a human inside a notebook, stored as one OKF concept document. Mutable. Its ID is its path in the bundle without `.md`.
 - **ADR**: a note of type `ADR` under `adr/`, numbered, with a decision status and supersession links.
+- **Overview**: the note `overview` with the type `Overview`, in which a notebook describes itself: its kinds of note, where they are, words with a special sense, what is left out. `notebook check` holds it to that (ADR 14).
 - **Index** and **log**: `index.md` and `log.md` at the root of a bundle, maintained by the server and read-only to callers.
 - **Link**: a markdown link from one note to another in the same notebook. Links are untyped and are the notebook's only graph; there are no entity or relation records (ADR 7).
 - **Source**: material a note derives from. Not ingested yet: OKF's `sources` frontmatter is preserved on notes but not interpreted.
@@ -49,7 +50,8 @@ Dependencies point inward: `mcpserver` and `cli` → `notebook` ← `store`. `cm
 - **Errors**: wrap with `fmt.Errorf("doing x: %w", err)`; the domain exports sentinels (`notebook.ErrNotFound`, `notebook.ErrConflict`) and callers test with `errors.Is`.
 - **Logging**: `log/slog`, structured, to **stderr**. On stdio, stdout is the protocol stream; one stray byte there corrupts the session.
 - **Tests**: stdlib `testing`, table-driven, `t.Context()`, real `store.FS` on a `t.TempDir()` rather than mocks. Both stores pass the one contract in `internal/store/store_test.go`; the S3 run needs `KBNOOK_TEST_S3_BUCKET` (see `README.md`). `cmd/kbnook/e2e_test.go` runs the built binary as separate processes, on a directory always and on S3 with `task test:e2e`: anything that must hold between a server and a command is tested there.
-- **Search changes** are judged by `task eval`: queries over the notebooks in `docs/` and `examples/`, with their limits in `internal/notebook/testdata/eval/README.md` (ADR 11, ADR 13).
+- **Search changes** are judged by `task eval`: queries over the notebook in `docs/`, and those of the private repository `kbnook-examples` when it is checked out in `tmp/`, with their limits in `internal/notebook/testdata/eval/README.md` (ADR 11, ADR 13). Whether a change helps an *agent* is tried with agents, by a rule written down first: `internal/notebook/testdata/eval/PROTOCOL.md`.
+- **`docs/` and the example notebooks** keep an overview that passes `notebook check`; a test holds them to it. The examples are in the private repository `kbnook-examples`, since their notes derive from the work of others: do not add such notebooks here.
 - **Names**: short lowercase packages named for what they provide (`notebook`, `store`); a symbol reads well with its package prefix (`notebook.Service`, `store.Open`).
 
 ## MCP conventions
@@ -82,11 +84,12 @@ Reproduce each finding. Fix the real ones, each with a test that fails without t
 
 ## Skills
 
-In `.agents/skills/`:
+In `.agents/skills/`; `kbnook` and `ontology-pipeline` are links into `internal/mcpserver/skills/`, from where the server also gives them to its clients (ADR 15):
 
 - `go-senior`: writing, refactoring or reviewing Go code; the patterns behind the practices above.
 - `mcp-tool`: adding or changing a tool, resource or prompt.
 - `mcp-skills`: serving Agent Skills to clients over MCP (`skills/list`, `skills/get`, `skill://` resources).
 - `mcp-verify`: exercising the built server over stdio.
+- `kbnook`: using kbnook as memory and knowledge base, through its tools or commands.
 - `ontology-pipeline`: building or repairing a notebook for a whole domain, starting from the questions it must answer.
 - `note-refine`: checking notes against the sources they name, and proposing cited edits for approval.

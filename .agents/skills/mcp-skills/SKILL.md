@@ -7,6 +7,8 @@ description: Serve Agent Skills from the kbnook server over MCP (Skills extensio
 
 Two things are called skills here. **Repo skills** in `.agents/skills/` guide agents working on this codebase. **Served skills** are published by the kbnook server to its clients, teaching a connected agent how to use kbnook's tools together. This skill is about served skills.
 
+**What is built** (ADR 15): the files in `internal/mcpserver/skills/`, embedded and served as plain resources at `skill://<name>/SKILL.md` by `skills.go`, and named in the server's `instructions`. `.agents/skills/` links to the same files. The `skills/` methods below are not built; add them when a client we use needs them.
+
 ## How it works
 
 The Skills extension (`io.modelcontextprotocol/skills`, SEP-2640, Final, extension lifecycle Beta, written against protocol revision `2026-07-28`) is a transport binding only. The skill format is the Agent Skills format unchanged: a directory with a `SKILL.md` carrying `name` and `description` frontmatter, plus optional supporting files.

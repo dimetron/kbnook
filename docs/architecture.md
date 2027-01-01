@@ -3,7 +3,7 @@ type: Reference
 title: kbnook architecture
 description: "How kbnook is put together: packages, data layout, request flow and limits."
 tags: [architecture]
-generated: { by: claude-code/opus-5.6, at: 2026-12-31T01:03:13Z }
+generated: { by: "agent:claude-code", at: 2027-01-01T14:59:44Z }
 ---
 
 # Purpose
@@ -16,7 +16,7 @@ The decisions behind this design are the ADRs in [adr/](/adr/0001-record-archite
 
 ```
 cmd/kbnook           flags, environment, transport selection, wiring
-internal/mcpserver   the ten MCP tools and the note resource: validate arguments, call the service, shape results and errors
+internal/mcpserver   the ten MCP tools, the note resource and two skills served as resources (ADR 15): validate arguments, call the service, shape results and errors
 internal/cli         the same ten operations as shell commands, for people and scripts; also check, eval and report
 internal/notebook    the domain: notebooks, notes, OKF encoding, index and log, search, ADRs
 internal/store       persistence: FS (local directory) and S3
@@ -78,7 +78,7 @@ A shell command such as `kbnook note read <id>` skips step 1 and the protocol: `
 
 `kbnook notebook report <id> --out <dir>` is a command with no tool ([ADR 12](/adr/0012-write-a-notebook-as-a-static-html-report.md)). It writes the notebook as a static HTML site: an index page grouped by directory and one page per note, with markdown rendered, note-to-note links rewritten to the pages they name, and each page ending in its links and backlinks. The HTML is sanitized before it is written, since a note is written by an agent, and the stylesheet is inline so the site opens from `file://`. It lists its pages in `.kbnook-report.json`; the next report replaces those, removes the ones of deleted notes, and touches no other file.
 
-`kbnook notebook check` is a command with no tool (ADR 9, item 3). It reports frontmatter that does not parse, links to missing notes, ADR numbers that repeat or skip, supersession recorded one way only, notes past `stale_after`, and an index that does not match the notes; `--fix` regenerates the index. It exits nonzero when it finds anything, so CI can gate on it, and it is how a directory of markdown copied into a bundle is checked and indexed.
+`kbnook notebook check` is a command with no tool (ADR 9, item 3). It reports frontmatter that does not parse, links to missing notes, ADR numbers that repeat or skip, supersession recorded one way only, notes past `stale_after`, and an index that does not match the notes. If the note `overview` has the type `Overview`, it also reports note types and top-level directories the overview does not name in backquotes, and notes that cannot be reached from it over links and backlinks ([ADR 14](/adr/0014-let-a-notebook-describe-itself-in-an-overview-that-is.md)); `--fix` regenerates the index. It exits nonzero when it finds anything, so CI can gate on it, and it is how a directory of markdown copied into a bundle is checked and indexed.
 
 Every note is also a read-only MCP resource at `kbnook://<notebook>/<id>`, whose text is the body `note_read` returns by default: the first 32000 bytes, with a marker that points at `note_read` and an offset for the rest. Reading one never creates a notebook. `note_search` hits and the results of writes carry a resource link to each note they name, so a client can attach a note without another tool call ([ADR 10](/adr/0010-shape-the-surface-for-2026-clients-and-add-a-search-index.md)). The server instructions and the `note_write`, `note_edit` and `note_search` descriptions quote one capture policy: what to store, what not to, and to fix a wrong note in place.
 

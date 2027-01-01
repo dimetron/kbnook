@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -37,6 +38,11 @@ const (
 	// ProblemIndex is an index.md that does not match the notes in the
 	// bundle, which `--fix` repairs by regenerating it.
 	ProblemIndex ProblemKind = "index"
+	// ProblemOverview is a notebook whose overview, by having the type
+	// OverviewType, says that it describes the notebook and does not: it
+	// leaves out a kind of note or a directory, or a note cannot be reached
+	// from it.
+	ProblemOverview ProblemKind = "overview"
 )
 
 // Problem is one thing a check found. It names the note it is about, when
@@ -75,6 +81,7 @@ func (s *Service) Check(ctx context.Context, nb NotebookID) ([]Problem, error) {
 	}
 	s.checkLinks(notes, add)
 	s.checkADRs(notes, add)
+	checkOverview(notes, add)
 
 	var out []Problem
 	out = append(out, byNote[""]...)
@@ -140,6 +147,62 @@ func (s *Service) checkLinks(notes []Note, add addProblem) {
 			if !known[id] {
 				add(n.ID, ProblemLink, "links to %q, which does not exist", id)
 			}
+		}
+	}
+}
+
+// checkOverview holds the note "overview" to what its type promises: a reader
+// who starts there learns every kind of note and every directory, and can get
+// to every note by following links and backlinks. An overview of another type
+// promises nothing, so a notebook opts in by writing one.
+func checkOverview(notes []Note, add addProblem) {
+	overview, ok := findNote(notes, overviewID)
+	if !ok || overview.Type != OverviewType {
+		return
+	}
+	kinds, dirs := map[string]int{}, map[string]int{}
+	near := make(map[NoteID][]NoteID, len(notes)) // both ways along a link
+	known := make(map[NoteID]bool, len(notes))
+	for _, n := range notes {
+		known[n.ID] = true
+	}
+	for _, n := range notes {
+		if n.ID != overviewID {
+			kinds[n.Type]++
+		}
+		if dir, _, nested := strings.Cut(string(n.ID), "/"); nested {
+			dirs[dir+"/"]++
+		}
+		for _, to := range n.links {
+			if !known[to] {
+				continue // checkLinks reports it; it leads nowhere
+			}
+			near[n.ID] = append(near[n.ID], to)
+			near[to] = append(near[to], n.ID)
+		}
+	}
+	report := func(what string, counts map[string]int) {
+		for _, name := range slices.Sorted(maps.Keys(counts)) {
+			if !strings.Contains(overview.Body, "`"+name+"`") {
+				add(overviewID, ProblemOverview, "does not say what the %s `%s` is (notes: %d); name it in backquotes", what, name, counts[name])
+			}
+		}
+	}
+	report("type", kinds)
+	report("directory", dirs)
+
+	reached := map[NoteID]bool{overviewID: true}
+	for next := []NoteID{overviewID}; len(next) > 0; next = next[1:] {
+		for _, id := range near[next[0]] {
+			if !reached[id] {
+				reached[id] = true
+				next = append(next, id)
+			}
+		}
+	}
+	for _, n := range notes {
+		if !reached[n.ID] {
+			add(n.ID, ProblemOverview, "cannot be reached from the overview by links and backlinks; link it from a note that can")
 		}
 	}
 }
@@ -229,7 +292,7 @@ func (s *Service) checkADRs(notes []Note, add addProblem) {
 // empty notebook has nothing to list, and the server writes the index with
 // the first note.
 func (s *Service) checkIndex(ctx context.Context, nb NotebookID, notes []Note) (*Problem, error) {
-	meta, err := s.Notebook(ctx, nb)
+	meta, err := s.readNotebook(ctx, nb)
 	if err != nil {
 		return nil, err
 	}

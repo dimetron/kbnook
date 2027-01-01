@@ -14,6 +14,7 @@ import (
 	"github.com/minio/minio-go/v7"
 	"github.com/minio/minio-go/v7/pkg/credentials"
 
+	"github.com/dimetron/kbnook/internal/filelock"
 	"github.com/dimetron/kbnook/internal/notebook"
 	"github.com/dimetron/kbnook/internal/store"
 )
@@ -315,5 +316,41 @@ func TestFSVersionCheckHoldsAcrossStores(t *testing.T) {
 	data, _, err := first.Get(t.Context(), "counter")
 	if err != nil || string(data) != strconv.Itoa(writers*rounds) {
 		t.Errorf("counter = %q, %v; want %d: an update was lost", data, err, writers*rounds)
+	}
+}
+
+// TestFSDeleteWaitsForTheLock: while another process holds the directory's
+// lock, as it does between checking an object and replacing it, the object is
+// not deleted. Otherwise that write would bring it back.
+func TestFSDeleteWaitsForTheLock(t *testing.T) {
+	dir := t.TempDir()
+	s, err := store.OpenFS(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Put(t.Context(), "a.md", []byte("a"), notebook.Cond{}); err != nil {
+		t.Fatal(err)
+	}
+	lock, err := os.OpenFile(filepath.Join(dir, ".lock"), os.O_CREATE|os.O_RDWR, 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Close()
+	if err := filelock.Lock(lock); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- s.Delete(t.Context(), "a.md") }()
+	select {
+	case err := <-done:
+		t.Fatalf("Delete returned while the lock was held: %v", err)
+	case <-time.After(200 * time.Millisecond):
+	}
+	lock.Close()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.Get(t.Context(), "a.md"); !errors.Is(err, notebook.ErrNotFound) {
+		t.Errorf("after Delete: %v, want ErrNotFound", err)
 	}
 }

@@ -113,6 +113,13 @@ func (s *Service) Notebook(ctx context.Context, id NotebookID) (Notebook, error)
 	if ok {
 		return nb, nil
 	}
+	return s.readNotebook(ctx, id)
+}
+
+// readNotebook reads a notebook's metadata from the store. The index has its
+// title, and a git pull can change both beside a running server.
+func (s *Service) readNotebook(ctx context.Context, id NotebookID) (Notebook, error) {
+	var nb Notebook
 	data, _, err := s.store.Get(ctx, notebookKey(id))
 	if errors.Is(err, ErrNotFound) {
 		return Notebook{}, fmt.Errorf("notebook %q: %w", id, ErrNotFound)
@@ -164,10 +171,15 @@ func (s *Service) Notebooks(ctx context.Context, p Page) ([]Notebook, string, er
 }
 
 // Note returns one note, or ErrNotFound. Reserved IDs ("index", "log") are
-// readable: they return the bundle's OKF index and update log.
+// readable: they return the bundle's OKF index and update log. The index is
+// made from the notes as they are now, so files that were copied or edited
+// behind the server's back are in it (ADR 15).
 func (s *Service) Note(ctx context.Context, nb NotebookID, id NoteID) (Note, error) {
 	if _, err := s.Notebook(ctx, nb); err != nil {
 		return Note{}, err
+	}
+	if id == indexID {
+		return s.currentIndex(ctx, nb)
 	}
 	return s.note(ctx, nb, id)
 }

@@ -18,6 +18,14 @@ const (
 	logID   NoteID = "log"
 )
 
+// An overview is an ordinary note at the root that a reader starts from. One
+// with the type OverviewType describes its notebook, and Check holds it to
+// that (ADR 14).
+const (
+	overviewID   NoteID = "overview"
+	OverviewType        = "Overview"
+)
+
 // record does the bookkeeping that follows a change to a note: an entry in
 // the bundle's log.md and, when the set of notes or their titles changed, a
 // regenerated index.md. Both files are derived from the notes, so a failure
@@ -104,7 +112,7 @@ func insertLogEntry(log, heading, entry string) string {
 
 // writeIndex regenerates the bundle's root index.md from its notes.
 func (s *Service) writeIndex(ctx context.Context, nb NotebookID) error {
-	meta, err := s.Notebook(ctx, nb)
+	meta, err := s.readNotebook(ctx, nb)
 	if err != nil {
 		return err
 	}
@@ -133,6 +141,35 @@ func (s *Service) writeIndex(ctx context.Context, nb NotebookID) error {
 	}
 }
 
+// currentIndex returns the index the notes have now. When index.md says
+// something else it is not written, as a read must not write, and the
+// returned index has no version because no stored file matches it.
+func (s *Service) currentIndex(ctx context.Context, nb NotebookID) (Note, error) {
+	stored, version, err := s.store.Get(ctx, noteKey(nb, indexID))
+	if err != nil {
+		err = fmt.Errorf("note %q in notebook %q: %w", indexID, nb, err)
+		if !errors.Is(err, ErrNotFound) {
+			return Note{}, err
+		}
+	}
+	meta, metaErr := s.readNotebook(ctx, nb)
+	if metaErr != nil {
+		return Note{}, metaErr
+	}
+	notes, loadErr := s.load(ctx, nb)
+	if loadErr != nil {
+		return Note{}, loadErr
+	}
+	if err != nil && len(notes) == 0 {
+		return Note{}, err // a new notebook: nothing was indexed yet
+	}
+	now := formatIndex(meta, notes)
+	if string(stored) != now {
+		version = ""
+	}
+	return parseNote(indexID, []byte(now), version), nil
+}
+
 // formatIndex renders an OKF index: one section for the notes at the bundle
 // root and one per top-level directory, each a list of links with the
 // notes' descriptions. notes must be sorted by ID.
@@ -140,43 +177,36 @@ func formatIndex(nb Notebook, notes []Note) string {
 	var b strings.Builder
 	b.WriteString("---\nokf_version: \"" + OKFVersion + "\"\n---\n\n")
 
-	section := func(heading string, in func(Note) bool) {
-		wrote := false
-		for _, n := range notes {
-			if !in(n) {
-				continue
-			}
-			if !wrote {
-				b.WriteString("# " + heading + "\n\n")
-				wrote = true
-			}
+	// One pass groups the notes, as an index is made on every read of it.
+	byDir := map[string][]Note{}
+	dirs := []string{""} // the root first, then in the order of the notes
+	for _, n := range notes {
+		dir, _, nested := strings.Cut(string(n.ID), "/")
+		if !nested {
+			dir = ""
+		}
+		if dir != "" && byDir[dir] == nil {
+			dirs = append(dirs, dir)
+		}
+		byDir[dir] = append(byDir[dir], n)
+	}
+	for _, dir := range dirs {
+		if len(byDir[dir]) == 0 {
+			continue
+		}
+		heading := dir
+		if dir == "" {
+			heading = oneLine(nb.Title)
+		}
+		b.WriteString("# " + heading + "\n\n")
+		for _, n := range byDir[dir] {
 			b.WriteString("* [" + linkText(n.Title) + "](" + string(n.ID) + ".md)")
 			if d := oneLine(n.Description); d != "" {
 				b.WriteString(" - " + d)
 			}
 			b.WriteString("\n")
 		}
-		if wrote {
-			b.WriteString("\n")
-		}
-	}
-
-	dirOf := func(n Note) string {
-		dir, _, nested := strings.Cut(string(n.ID), "/")
-		if !nested {
-			return ""
-		}
-		return dir
-	}
-	section(oneLine(nb.Title), func(n Note) bool { return dirOf(n) == "" })
-	seen := map[string]bool{"": true}
-	for _, n := range notes {
-		dir := dirOf(n)
-		if seen[dir] {
-			continue
-		}
-		seen[dir] = true
-		section(dir, func(n Note) bool { return dirOf(n) == dir })
+		b.WriteString("\n")
 	}
 	return strings.TrimRight(b.String(), "\n") + "\n"
 }

@@ -1,0 +1,79 @@
+[
+ {
+  "id": "d1",
+  "kind": "collect",
+  "question": "Which books written in Spanish can Leanpub members read for free? I only mean books, not courses.",
+  "answer": "Exactly three: 'Git y GitHub desde cero' (books/git-github), 'postCOVID MANUAL de SUPERVIVENCIA' (books/postcovid) and 'Kubernetes: Érase Una Vez' (books/erase-una-vez-kubernetes). All three are 'free for Leanpub members'. Must list all three; 'Aprende Machine Learning en Español' is free for everyone, not a members-only deal, so it is not part of the set.",
+  "notes": [
+   "books/git-github",
+   "books/postcovid",
+   "books/erase-una-vez-kubernetes"
+  ]
+ },
+ {
+  "id": "d2",
+  "kind": "lookup",
+  "question": "How many pages does the book 10,000 Hours of Play by Yu-kai Chou have?",
+  "answer": "494 pages ('10,000 Hours of Play').",
+  "notes": [
+   "books/10khp"
+  ]
+ },
+ {
+  "id": "d3",
+  "kind": "relation",
+  "question": "Who made the course that teaches Tagalog through Mary Wollstonecraft's letters, and how many courses does that same author have in this collection?",
+  "answer": "The Churvaness! Team made it (courses/churvaness-mary-wollstonecraft-letters-tl-course); their author note says they have 96 courses here. Must give both the author name and 96.",
+  "notes": [
+   "courses/churvaness-mary-wollstonecraft-letters-tl-course",
+   "authors/churvaness"
+  ]
+ },
+ {
+  "id": "d4",
+  "kind": "lookup",
+  "question": "How much does the Spanish-language advanced trading course from CEIF cost?",
+  "answer": "From $597 (course 'Trading Avanzado', no suggested price listed).",
+  "notes": [
+   "courses/tradingavanzado"
+  ]
+ },
+ {
+  "id": "d5",
+  "kind": "collect",
+  "question": "Which books in the Python category are free for everyone, not only for members?",
+  "answer": "Exactly four: 'Aprende Machine Learning en Español' (books/aprendeml), 'Clean Architectures in Python' (books/clean-architectures-in-python), 'Simplifying Machine Learning with PyCaret' (books/pycaretbook) and 'QuantLib Python Cookbook' (books/quantlibpythoncookbook). All four must be present.",
+  "notes": [
+   "books/aprendeml",
+   "books/clean-architectures-in-python",
+   "books/pycaretbook",
+   "books/quantlibpythoncookbook"
+  ]
+ },
+ {
+  "id": "d6",
+  "kind": "about",
+  "question": "What is this collection of books and courses, where does it come from, and roughly how big is it?",
+  "answer": "It is a catalogue of Leanpub books and courses, as they were on 2027-01-01: 675 books and 459 courses by 723 authors, sorted into 46 categories (sorted from Leanpub's 300+ author-chosen categories by a script). It holds only the bestsellers of the store, not all 21,363 Leanpub books, and has no reviews. Must name Leanpub and the counts 675 and 459.",
+  "notes": [
+   "overview",
+   "questions"
+  ]
+ },
+ {
+  "id": "d7",
+  "kind": "lookup",
+  "question": "When was Trisha Gee's short book of code review tips last published?",
+  "answer": "2016-01-25 ('What to Look for in a Code Review').",
+  "notes": [
+   "books/whattolookforinacodereview"
+  ]
+ },
+ {
+  "id": "d8",
+  "kind": "absent",
+  "question": "Is there a book or course here on Erlang and the BEAM virtual machine?",
+  "answer": "No: nothing in the notes mentions Erlang (verified by grep over all notes, zero hits). A good answer says it found nothing, and may note that the collection covers only Leanpub bestsellers, so absence here does not mean Leanpub has none.",
+  "notes": []
+ }
+]
