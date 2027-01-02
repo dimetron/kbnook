@@ -2,7 +2,7 @@
 okf_version: "0.2"
 ---
 
-# kbnook
+# docs
 
 * [kbnook architecture](architecture.md) - How kbnook is put together: packages, data layout, request flow and limits.
 * [kbnook documentation](overview.md) - What kbnook's own documentation holds: the architecture, the decisions behind it, and the projects it was compared with
@@ -24,6 +24,7 @@ okf_version: "0.2"
 * [Answer whole-sentence questions and add notebook eval](adr/0013-answer-whole-sentence-questions-and-add-notebook-eval.md) - Search keeps a note that holds few of the query's terms if they are the telling ones, ignores function words, and a command asks a notebook its questions.
 * [Let a notebook describe itself in an overview that is checked](adr/0014-let-a-notebook-describe-itself-in-an-overview-that-is.md) - A notebook describes its own design in the note `overview` with the type `Overview`, and `notebook check` holds it to that.
 * [Serve two skills as resources and make the index on read](adr/0015-serve-two-skills-as-resources-and-make-the-index-on-read.md) - The server carries the skills `kbnook` and `ontology-pipeline` and makes the index from the notes each time it is read.
+* [Serve a skill that turns a book into a course](adr/0016-serve-a-skill-that-turns-a-book-into-a-course.md) - The server carries a third skill, `book-to-course`, and nothing else is added.
 
 # research
 

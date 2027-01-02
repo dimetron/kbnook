@@ -18,6 +18,7 @@ var skillFiles embed.FS
 var skills = [...]struct{ name, title, description string }{
 	{"kbnook", "Using kbnook", "How to use notebooks as memory and as a knowledge base: when to search, list, read and write."},
 	{"ontology-pipeline", "Building a notebook", "How to build or repair a notebook for a whole domain, starting from the questions it must answer."},
+	{"book-to-course", "Making a course from a book", "How to turn a book into lessons, key terms and quizzes cited to the page, and how to teach from them."},
 }
 
 func skillURI(name string) string { return "skill://" + name + "/SKILL.md" }

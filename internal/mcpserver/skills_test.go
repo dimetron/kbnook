@@ -17,8 +17,8 @@ func TestSkillsAreServed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Resources) != 2 {
-		t.Fatalf("%d resources listed, want the 2 skills", len(res.Resources))
+	if len(res.Resources) != 3 {
+		t.Fatalf("%d resources listed, want the 3 skills", len(res.Resources))
 	}
 	for _, r := range res.Resources {
 		want, err := os.ReadFile("../../.agents/skills/" + r.Name + "/SKILL.md")
@@ -75,5 +75,38 @@ func TestSkillNamesTheArgumentsOfNoteEdit(t *testing.T) {
 	}
 	if checked == 0 {
 		t.Error("the skill names no argument of note_edit")
+	}
+}
+
+// TestSkillsNameToolsThatExist: a skill that sends an agent to a tool which
+// was renamed or never built costs it a failed call.
+func TestSkillsNameToolsThatExist(t *testing.T) {
+	cs := connect(t, newService(t), "agent-a")
+	tools, err := cs.ListTools(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exists := map[string]bool{}
+	for _, tool := range tools.Tools {
+		exists[tool.Name] = true
+	}
+	res, err := cs.ListResources(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range res.Resources {
+		got, err := cs.ReadResource(t.Context(), &mcp.ReadResourceParams{URI: r.URI})
+		if err != nil {
+			t.Fatal(err)
+		}
+		names := regexp.MustCompile("`((?:notebook|note|adr)_[a-z]+)`").FindAllStringSubmatch(got.Contents[0].Text, -1)
+		if len(names) == 0 {
+			t.Errorf("%s names no tool", r.URI)
+		}
+		for _, m := range names {
+			if !exists[m[1]] {
+				t.Errorf("%s names the tool %q, which the server does not have", r.URI, m[1])
+			}
+		}
 	}
 }

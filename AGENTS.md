@@ -84,7 +84,7 @@ Reproduce each finding. Fix the real ones, each with a test that fails without t
 
 ## Skills
 
-In `.agents/skills/`; `kbnook` and `ontology-pipeline` are links into `internal/mcpserver/skills/`, from where the server also gives them to its clients (ADR 15):
+In `.agents/skills/`; `kbnook`, `ontology-pipeline` and `book-to-course` are links into `internal/mcpserver/skills/`, from where the server also gives them to its clients (ADR 15):
 
 - `go-senior`: writing, refactoring or reviewing Go code; the patterns behind the practices above.
 - `mcp-tool`: adding or changing a tool, resource or prompt.
@@ -92,4 +92,5 @@ In `.agents/skills/`; `kbnook` and `ontology-pipeline` are links into `internal/
 - `mcp-verify`: exercising the built server over stdio.
 - `kbnook`: using kbnook as memory and knowledge base, through its tools or commands.
 - `ontology-pipeline`: building or repairing a notebook for a whole domain, starting from the questions it must answer.
+- `book-to-course`: turning a book into a course of lessons, key terms and quizzes cited to the page, and teaching from it.
 - `note-refine`: checking notes against the sources they name, and proposing cited edits for approval.

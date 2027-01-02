@@ -3,7 +3,7 @@ type: Reference
 title: kbnook architecture
 description: "How kbnook is put together: packages, data layout, request flow and limits."
 tags: [architecture]
-generated: { by: "agent:claude-code", at: 2027-01-01T14:59:44Z }
+generated: { by: "agent:claude-code", at: 2027-01-02T12:33:31Z }
 ---
 
 # Purpose
@@ -16,7 +16,7 @@ The decisions behind this design are the ADRs in [adr/](/adr/0001-record-archite
 
 ```
 cmd/kbnook           flags, environment, transport selection, wiring
-internal/mcpserver   the ten MCP tools, the note resource and two skills served as resources (ADR 15): validate arguments, call the service, shape results and errors
+internal/mcpserver   the ten MCP tools, the note resource and three skills served as resources (ADR 15, ADR 16): validate arguments, call the service, shape results and errors
 internal/cli         the same ten operations as shell commands, for people and scripts; also check, eval and report
 internal/notebook    the domain: notebooks, notes, OKF encoding, index and log, search, ADRs
 internal/store       persistence: FS (local directory) and S3

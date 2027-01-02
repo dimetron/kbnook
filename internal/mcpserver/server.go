@@ -82,7 +82,7 @@ How to use it:
 - Link related notes with markdown links to "/<id>.md": note_read returns each note's links and backlinks, so links are how you later get from one fact to the ones around it.
 - Notes are also resources at kbnook://<notebook>/<id>; search hits and writes link to them.
 - Other notebooks are for shared knowledge: notebook_list shows them.
-- More guidance, as resources: skill://kbnook/SKILL.md on using notebooks, skill://ontology-pipeline/SKILL.md before building one for a whole domain.`
+- More guidance, as resources: skill://kbnook/SKILL.md on using notebooks, skill://ontology-pipeline/SKILL.md before building one for a whole domain, skill://book-to-course/SKILL.md to make a course from a book or teach one.`
 
 type handlers struct {
 	svc *notebook.Service
