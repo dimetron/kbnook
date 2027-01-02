@@ -71,7 +71,7 @@ MD
 
 `--data` is a directory (default `~/.kbnook`) or `s3://bucket/prefix`; the same values come from `KBNOOK_DATA` and `KBNOOK_NOTEBOOK`. Set `--actor human:<name>` so the log says who changed what. Passing flags through the environment is easiest in scripts.
 
-To import files, loop `note write <id> --body-file -` over them, with IDs from the paths. To build a notebook for a whole domain, use the skill `ontology-pipeline`.
+To import files, loop `note write <id> --body-file -` over them, with IDs from the paths. To build a notebook for a whole domain, use the skill `ontology-pipeline`; to make a course from one book, `book-to-course`.
 
 ## Reading results
 

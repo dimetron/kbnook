@@ -1,5 +1,9 @@
 # kbnook Update Log
 
+## 2027-01-02
+* **Update**: [kbnook architecture](/architecture.md) - Third served skill (ADR 16) (agent:claude-code)
+* **Creation**: [Serve a skill that turns a book into a course](/adr/0016-serve-a-skill-that-turns-a-book-into-a-course.md) (agent:claude-code)
+
 ## 2027-01-01
 * **Update**: [GoraphDB: an embedded graph database in Go, and whether kbnook could use it](/research/goraphdb.md) - Point to the notebook on Go graph databases (agent:claude-code)
 * **Update**: [kbnook architecture](/architecture.md) - Served skills (ADR 15) (agent:claude-code)
